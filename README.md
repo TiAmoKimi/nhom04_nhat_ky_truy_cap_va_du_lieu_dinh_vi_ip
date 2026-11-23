@@ -7,7 +7,7 @@
 - `geolite2-city-ipv4.cvs` (kich thuoc giai nen ~253 MB, dat tai data/external/geolite2-city-ipv4.cvs`): bang du lieu dia ly IPv4 dung de xa IP sang thong tin dia ly
 ## Cach chay
 ## Cau truc thu muc
-nhom04_nhat_ky_truy_cap_va_du_lieu_dinh_vi_ip/
+```nhom04_nhat_ky_truy_cap_va_du_lieu_dinh_vi_ip/
 |-- README.md 
 |-- PHAN_CONG.md
 |-- requirements.txt
@@ -18,7 +18,8 @@ nhom04_nhat_ky_truy_cap_va_du_lieu_dinh_vi_ip/
 | |-- raw/ 
 | |-- external/ 
 | |-- interim/
-| `-- processed/ 
+| |-- processed/ 
+| `--(ignore by git)
 |-- src/
 | `-- phan_tich_nhat_ky/
 | |-- __init__.py 
@@ -44,7 +45,7 @@ nhom04_nhat_ky_truy_cap_va_du_lieu_dinh_vi_ip/
 `-- tai_lieu/
 |-- BAO_CAO.pdf
 |-- SLIDE.pdf
-`-- tu_dien_du_lieu.md 
+`-- tu_dien_du_lieu.md```
 ## Danh sach lop
 | Ten lop | Tep chua no | Trach nhiem trong mot cau |
 | :--- | :--- | :--- |
