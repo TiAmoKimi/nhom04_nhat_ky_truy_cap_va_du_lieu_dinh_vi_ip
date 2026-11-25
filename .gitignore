@@ -19,6 +19,8 @@ data/**/*.cvs
 ket_qua/
 ket_qua/**
 *.log
+# Cho phép commit log mẫu phục vụ kiểm thử
+!tests/du_lieu_mau/*.log
 
 # Tep dong goi / build (neu phat sinh)
 build/
