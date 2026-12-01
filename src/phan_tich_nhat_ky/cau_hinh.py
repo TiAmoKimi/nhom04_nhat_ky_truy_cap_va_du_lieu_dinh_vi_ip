@@ -1,0 +1,129 @@
+"""Doc cau_hinh.yaml va kiem tra gia tri cau hinh cua du an."""
+
+from __future__ import annotations
+
+import copy
+import re
+from pathlib import Path, PurePosixPath, PureWindowsPath
+from typing import Any
+
+import yaml
+
+from .lop_co_so import LoiCauHinh
+
+MUC_BAT_BUOC = ("seed", "duong_dan", "nguon", "nap", "cot", "lam_sach", "phan_tich", "bieu_do")
+
+
+class CauHinhDuAn:
+    """Doc, kiem tra va cung cap truy cap chi doc toi cau_hinh.yaml."""
+
+    def __init__(self, du_lieu: dict[str, Any], thu_muc_goc: Path) -> None:
+        """Kiem tra du_lieu roi luu lai.
+
+        Tham so:
+            du_lieu: noi dung cau hinh da doc tu YAML.
+            thu_muc_goc: thu muc goc kho ma.
+
+        Ngoai le:
+            LoiCauHinh: khi thieu muc/khoa hoac gia tri sai.
+        """
+        self._du = copy.deepcopy(du_lieu)
+        self._goc = Path(thu_muc_goc)
+        try:
+            self._kiem_tra()
+        except (KeyError, TypeError) as loi:
+            raise LoiCauHinh(f"cau_hinh.yaml thieu khoa hoac sai kieu: {loi}") from loi
+
+    @classmethod
+    def tu_tep(cls, duong_dan: str | Path = "cau_hinh.yaml",
+               thu_muc_goc: Path | None = None) -> CauHinhDuAn:
+        """Tao cau hinh tu mot tep YAML (duong dan tinh tu thu muc goc kho ma).
+
+        Tham so:
+            duong_dan: tep YAML.
+            thu_muc_goc: thu muc goc; mac dinh la cha cua src/.
+
+        Tra ve:
+            Doi tuong CauHinhDuAn da kiem tra.
+
+        Ngoai le:
+            LoiCauHinh: khi khong doc duoc tep hoac noi dung khong phai tu dien.
+        """
+        goc = thu_muc_goc or Path(__file__).resolve().parents[2]
+        try:
+            du = yaml.safe_load((goc / duong_dan).read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError) as loi:
+            raise LoiCauHinh(f"Khong doc duoc {duong_dan}: {loi}") from loi
+        if not isinstance(du, dict):
+            raise LoiCauHinh(f"{duong_dan} phai la mot tu dien o cap ngoai cung")
+        return cls(du, goc)
+
+    def _kiem_tra(self) -> None:
+        d = self._du
+        thieu = [m for m in MUC_BAT_BUOC if m not in d]
+        if thieu:
+            raise LoiCauHinh(f"cau_hinh.yaml thieu muc: {', '.join(thieu)}")
+        if isinstance(d["seed"], bool) or not isinstance(d["seed"], int):
+            raise LoiCauHinh("'seed' phai la so nguyen")
+        for p in [*d["duong_dan"].values(), *(n["duong_dan"] for n in d["nguon"])]:
+            if (PurePosixPath(p).is_absolute() or PureWindowsPath(p).drive
+                    or ".." in PurePosixPath(p).parts):
+                raise LoiCauHinh(f"Duong dan phai tuong doi, khong chua '..': {p}")
+        try:
+            re.compile(d["nap"]["mau_dong_log"])
+        except re.error as loi:
+            raise LoiCauHinh(f"nap.mau_dong_log khong phai regex hop le: {loi}") from loi
+        if not 100 <= d["phan_tich"]["nguong_ma_loi"] <= 599:
+            raise LoiCauHinh("phan_tich.nguong_ma_loi phai trong khoang 100-599")
+        if d["bieu_do"]["dpi"] < 150:
+            raise LoiCauHinh("bieu_do.dpi phai tu 150 tro len")
+
+    def lay(self, *khoa: str) -> Any:
+        """Lay gia tri long nhau, vi du lay("phan_tich", "top_n").
+
+        Tham so:
+            khoa: chuoi khoa di tu cap ngoai vao trong.
+
+        Tra ve:
+            Ban sao cua gia tri.
+
+        Ngoai le:
+            LoiCauHinh: khi mot khoa khong ton tai.
+        """
+        gia_tri: Any = self._du
+        for k in khoa:
+            if not isinstance(gia_tri, dict) or k not in gia_tri:
+                raise LoiCauHinh(f"Khong co khoa cau hinh: {'.'.join(khoa)}")
+            gia_tri = gia_tri[k]
+        return copy.deepcopy(gia_tri)
+
+    def duong_dan(self, khoa: str) -> Path:
+        """Duong dan day du cua mot muc trong 'duong_dan' (raw, processed, hinh...).
+
+        Tham so:
+            khoa: ten khoa trong muc 'duong_dan'.
+
+        Tra ve:
+            Duong dan noi voi thu muc goc.
+
+        Ngoai le:
+            LoiCauHinh: khi khoa khong ton tai.
+        """
+        return self._goc / self.lay("duong_dan", khoa)
+
+    def duong_dan_nguon(self, ten: str) -> Path:
+        """Duong dan day du cua mot nguon du lieu theo ten.
+
+        Tham so:
+            ten: truong 'ten' cua nguon trong cau_hinh.yaml.
+
+        Tra ve:
+            Duong dan noi voi thu muc goc.
+
+        Ngoai le:
+            LoiCauHinh: khi khong co nguon nao ten nhu vay.
+        """
+        for nguon in self._du["nguon"]:
+            if nguon["ten"] == ten:
+                return self._goc / nguon["duong_dan"]
+        raise LoiCauHinh(f"Khong co nguon ten '{ten}' trong cau_hinh.yaml")
