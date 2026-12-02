@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from itertools import islice
+import logging
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
 from .lop_co_so import LoiNapDuLieu, NapNguon
-
+from .phan_giai import BoPhanGiaiLog
 
 class NapGeoCsv(NapNguon):
     """Nap bang dinh vi IP GeoLite2 (CSV khong co dong tieu de) thanh DataFrame.
@@ -62,28 +65,101 @@ class NapGeoCsv(NapNguon):
                 f"nhung cau_hinh.yaml khai bao {len(ten_cot)} cot cho geolite"
             )
 
+COT_MAC_DINH_LOG = ["ip", "thoi_gian", "phuong_thuc", "url", "ma_trang_thai"]
 
 class NapNhatKyLog(NapNguon):
     """Nap tep nhat ky truy cap may chu web (access.log) theo tung khoi.
     Doc theo khoi nho de tranh tran bo nho va kiem tra tinh hop le cua 
     cac cot bat buoc"""
 
-    def __init__()
-
-
-    @classmethod
-    def tu_cau_hinh()
-
-    def nap(self)
-        """Nap toan bo du lieu tu access.log thanh bang pandas DataFrame
-        chua cac truong bat buoc.
-        Khi LoiNapDuLieu bao tep khong ton tai, rong hoac thieu cot bat buoc -> xu li"""
-
-
-    def doc_theo_khoi()
-        """Doc access.log thanh nhieu khoi nho va gop thanh bang chua dong chua hop le hoan toan.
-        Khi LoiNapDuLieu bao tep rong hoac khong co dong nao hop le -> xu li"""
+    def __init__(
+        self,
+        duong_dan: str | Path,
+        cot_bat_buoc: list[str] | None = None,
+        kich_thuoc_khoi: int = 200_000,
+        bo_phan_giai: BoPhanGiaiLog | None = None
+    ) -> None:
         
+        super().__init__(duong_dan) #lop cha NapNguon thuc hien cac thuoc tinh chung
+        if kich_thuoc_khoi <= 0:
+            raise LoiNapDuLieu("kich thuoc khoi phai la so nguyen duong")
 
-    def xu_ly_mot_khoi()
+        self.duong_dan = Path(duong_dan)
+        self.cot_bat_buoc = list(cot_bat_buoc) if cot_bat_buoc else list(COT_MAC_DINH_LOG)
+        self.kich_thuoc_khoi = kich_thuoc_khoi
+        self.bo_phan_giai = bo_phan_giai or BoPhanGiaiLog()
+        self.so_dong_doc = 0
+        self.so_dong_loi = 0
+        self._logger = logging.getLogger(self.__class__.__name__) #tao bo ghi nhat ky co ten cua lop hien tai
+
+
+    def __len__(self) -> int:
+        """Tra ve tong so dong tho da doc trong lan nap gan nhat"""
+        return self.so_dong_doc
+
+    
+    @classmethod
+    def tu_cau_hinh(cls, cau_hinh: dict[str, Any]) -> NapNhatKyLog:
+        pass
+
+
+    def nap(self) -> pd.DataFrame:
+        """Nap toan bo du lieu tu access.log thanh bang pandas DataFrame
+        chua cac truong bat buoc."""
+        
+        if not self.duong_dan.exists():
+            raise LoiNapDuLieu(f"Khong tim thay tep nhat ky tai: {self.duong_dan.as_posix()}") #doi \ thanh /
+
+        self._logger.info(
+            "Bat dau nap '%s' (kich thuoc khoi = %d dong).",
+            self.duong_dan.name, 
+            self.kich_thuoc_khoi
+        )
+        df_ket_qua = self.doc_theo_khoi()
+        self._kiem_tra_cot_bat_buoc(df_ket_qua)
+
+        self._logger.info(
+            "Hoan tat nap '%s': doc %d dong, hop le %d dong, loi khuon dang %d dong.",
+            self.duong_dan.name, 
+            self.so_dong_doc,
+            len(df_ket_qua),
+            self.so_dong_loi
+        )
+        return df_ket_qua
+
+
+    def doc_theo_khoi(self) -> pd.DataFrame:
+        """Doc access.log thanh nhieu khoi nho va gop thanh bang chua dong chua hop le hoan toan."""
+        self.so_dong_doc = 0
+        self.so_dong_loi = 0
+        danh_sach_bang: list[pd.DataFrame] = []
+        chi_so_khoi = 0
+
+        with self.duong_dan.open("r", encoding="utf-8", errors="replace") as tep:
+            while True:
+                khoi_dong = list(islice(tep, self.kich_thuoc_khoi))
+                if not khoi_dong:
+                    break
+
+                chi_so_khoi += 1
+                self.so_dong_doc += len(khoi_dong)
+
+                df_khoi, so_loi = self.bo_phan_giai.phan_giai_khoi(khoi_dong) #chua chac phan_giai_khoi se tra ve so_loi
+                self.so_dong_loi += so_loi
+
+                if not df_khoi.empty:
+                    df_khoi = self.bo_phan_giai.chuyen_thoi_gian(df_khoi)
+                    danh_sach_bang.append(df_khoi)
+
+        if self.so_dong_doc == 0:
+            raise LoiNapDuLieu(f"Tep '{self.duong_dan.name}' rong, khong co du lieu")
+
+        if not danh_sach_bang:
+            raise LoiNapDuLieu(f"Tep '{self.duong_dan.name}' khong co dong khop regex")
+
+        return pd.concat(danh_sach_bang, ignore_index = True) #ghep nhieu bang nho, ignore_index = True dung danh thu tu lai
+
+
+    def xu_ly_mot_khoi():
         """Phan giai mot khoi dong tho va cap nhat bo dem tien do."""
+        pass
