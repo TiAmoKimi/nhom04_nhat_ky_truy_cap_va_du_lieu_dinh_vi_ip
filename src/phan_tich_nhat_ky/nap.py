@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pandas as pd
 
 from .lop_co_so import LoiNapDuLieu, NapNguon
@@ -59,3 +61,29 @@ class NapGeoCsv(NapNguon):
                 f"Tep {ten_tep} co {bang.shape[1]} cot, "
                 f"nhung cau_hinh.yaml khai bao {len(ten_cot)} cot cho geolite"
             )
+
+
+class NapNhatKyLog(NapNguon):
+    """Nap tep nhat ky truy cap may chu web (access.log) theo tung khoi.
+    Doc theo khoi nho de tranh tran bo nho va kiem tra tinh hop le cua 
+    cac cot bat buoc"""
+
+    def __init__()
+
+
+    @classmethod
+    def tu_cau_hinh()
+
+    def nap(self)
+        """Nap toan bo du lieu tu access.log thanh bang pandas DataFrame
+        chua cac truong bat buoc.
+        Khi LoiNapDuLieu bao tep khong ton tai, rong hoac thieu cot bat buoc -> xu li"""
+
+
+    def doc_theo_khoi()
+        """Doc access.log thanh nhieu khoi nho va gop thanh bang chua dong chua hop le hoan toan.
+        Khi LoiNapDuLieu bao tep rong hoac khong co dong nao hop le -> xu li"""
+        
+
+    def xu_ly_mot_khoi()
+        """Phan giai mot khoi dong tho va cap nhat bo dem tien do."""
