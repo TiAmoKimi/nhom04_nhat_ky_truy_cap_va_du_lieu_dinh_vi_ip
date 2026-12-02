@@ -33,3 +33,21 @@ class ThieuCotError(LoiDuAnNhatKy):
         """Tra ve thong bao chi tiet cac cot bi thieu."""
         return self.thong_bao
 
+
+class DinhDangDuLieuError(LoiDuAnNhatKy):
+    """Ngoai le bao loi khi dong du lieu sai dinh dang IP, thoi gian hoac status."""
+
+    def __init__(self, dong, ly_do):
+        """Khoi tao loi dinh dang voi noi dung dong loi va ly do."""
+        self.dong = dong
+        self.ly_do = ly_do
+        thong_bao = f"Du lieu sai dinh dang ({ly_do}) tai dong: {dong}"
+        super().__init__(thong_bao)
+
+    def __str__(self):
+        """Tra ve thong bao chi tiet loi dinh dang du lieu."""
+        return self.thong_bao
+
+
+
+
