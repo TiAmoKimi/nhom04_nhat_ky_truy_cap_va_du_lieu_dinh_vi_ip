@@ -1,0 +1,65 @@
+# Moi duong dan, nguong, danh sach cot, quy tac chuan hoa va seed nam o day.
+seed: 20262
+
+duong_dan:            # tuong doi tu thu muc goc kho ma
+  raw: data/raw
+  external: data/external
+  interim: data/interim
+  processed: data/processed
+  hinh: ket_qua/hinh
+  bang: ket_qua/bang
+  tom_tat: ket_qua/tom_tat.json
+  nhat_ky: ket_qua/nhat_ky.log
+
+nguon:                # 'ten' phai khop TEN_NGUON cua lop nap tuong ung
+  - {ten: "nhat ky truy cap", loai: "log", duong_dan: "data/raw/access.log"}
+  - {ten: "geolite2 ipv4", loai: "csv", duong_dan: "data/external/geolite2-city-ipv4.csv"}
+  - {ten: "client hostname", loai: "csv", duong_dan: "data/external/client_hostname.csv"}
+
+nap:
+  ma_hoa: utf-8
+  kich_thuoc_khoi: 200000           # so dong moi khoi khi doc access.log
+  dinh_dang_thoi_gian: "%d/%b/%Y:%H:%M:%S %z"
+  mui_gio_server: "Asia/Tehran"     # log ghi +0330
+  mau_dong_log: '^(?P<ip>\S+) \S+ \S+ \[(?P<thoi_gian>[^\]]+)\] "(?P<phuong_thuc>\S+) (?P<duong_dan>\S+) (?P<giao_thuc>[^"]*)" (?P<ma_trang_thai>\d{3}) (?P<so_byte>\S+) "(?P<referer>[^"]*)" "(?P<user_agent>[^"]*)" "(?P<x_forwarded>[^"]*)"\s*$'
+
+cot:
+  geolite:            # tep khong co dong tieu de, dat ten cot theo thu tu
+    - ip_bat_dau
+    - ip_ket_thuc
+    - quoc_gia
+    - bang
+    - vung
+    - thanh_pho
+    - ma_buu_dien
+    - vi_do
+    - kinh_do
+    - mui_gio
+  geolite_ip: [ip_bat_dau, ip_ket_thuc]   # cot IP can doi sang so
+  hostname:
+    - client
+    - hostname
+    - alias_list
+    - address_list
+
+lam_sach:
+  phuong_thuc_hop_le: [GET, POST, HEAD, PUT, DELETE, OPTIONS, PATCH]
+  gia_tri_thieu_log: ["-"]          # ky hieu "khong co" trong access.log
+  bot:                              # cho BoLocBot
+    hostname_chua: [googlebot.com, search.msn.com]
+    user_agent_chua: [bot, crawler, spider]
+  chuan_hoa_danh_muc:
+    loai_thiet_bi:                  # nhom user agent theo tu khoa (kiem tra tu tren xuong)
+      bot: [bot, crawler, spider, ahrefs, googlebot, bingbot, applebot]
+      di_dong: [mobile, android, iphone]
+      may_tinh: [windows, macintosh, x11]
+
+phan_tich:
+  ma_loi_5xx: [500, 501, 502, 503, 504]   # theo cau hoi: loi 5xx
+  nguong_toi_thieu_request: 100           # TAM THOI - nhom chot lai: bo qua nhom co < N request
+  top_n: 10
+
+bieu_do:
+  dpi: 150
+  kich_thuoc: [10, 6]               # inch: rong, cao
+  dinh_dang: png
