@@ -64,6 +64,13 @@ class NapGeoIpCsv(BoNapDuLieu):
             ThieuCotError: khi bang it cot hon so ten cot khai bao.
             DinhDangDuLieuError: khi bang nhieu cot hon so ten cot khai bao.
         """
+        ten_cot = self.cau_hinh.lay("cot", "geolite")
+        so_cot = bang.shape[1]
+        if so_cot > len(ten_cot):
+            raise DinhDangDuLieuError(1, f"tep co {so_cot} cot, cau hinh khai bao {len(ten_cot)}")
+        bang.columns = ten_cot[:so_cot]
+        self.kiem_tra_cot(bang, ten_cot)
+        return bang
 
     @staticmethod
     def doi_ip_sang_so(ip: pd.Series) -> pd.Series:
@@ -75,4 +82,8 @@ class NapGeoIpCsv(BoNapDuLieu):
         Tra ve:
             Cot Int64 cung chi so; dia chi sai dinh dang (hoac thieu) thanh <NA>.
         """
-        
+        hop_le = ip.str.fullmatch(r"(\d{1,3}\.){3}\d{1,3}", na=False)
+        bat = ip.where(hop_le, "0.0.0.0").str.split(".", expand=True).astype("int64")
+        hop_le &= (bat <= 255).all(axis=1)
+        so = bat[0] * 2**24 + bat[1] * 2**16 + bat[2] * 2**8 + bat[3]
+        return so.astype("Int64").where(hop_le)
