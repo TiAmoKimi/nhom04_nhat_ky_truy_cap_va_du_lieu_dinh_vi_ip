@@ -43,9 +43,24 @@ cot:
     - address_list
 
 lam_sach:
-  phuong_thuc_hop_le: [GET, POST, HEAD, PUT, DELETE, OPTIONS, PATCH]
+  cot_bat_buoc: [ip, thoi_gian, phuong_thuc, duong_dan, ma_trang_thai]
+  kieu_cot: {ma_trang_thai: int, so_byte: int, thoi_gian: datetime}
   gia_tri_thieu_log: ["-"]          # ky hieu "khong co" trong access.log
-  bot:                              # cho BoLocBot
+  dien_thieu:
+    referer: "(khong co)"
+    x_forwarded: "(khong co)"
+    user_agent: "(khong ro)"
+    so_byte: 0
+  cot_xac_dinh_trung: []  # rong = so khop tren moi cot
+  phuong_thuc_hop_le: [GET, POST, HEAD, PUT, DELETE, OPTIONS, PATCH]
+  cot_danh_muc:
+    phuong thuc: phuong_thuc
+    user_agent: loai_thiet_bi
+    duong_dan: nhom_url
+  bot:                             # cho BoLocBot
+    che_do: danh_dau
+    cot_khoa: client
+    cot_hostname: hostname
     hostname_chua: [googlebot.com, search.msn.com]
     user_agent_chua: [bot, crawler, spider]
   chuan_hoa_danh_muc:
@@ -53,6 +68,17 @@ lam_sach:
       bot: [bot, crawler, spider, ahrefs, googlebot, bingbot, applebot]
       di_dong: [mobile, android, iphone]
       may_tinh: [windows, macintosh, x11]
+  mau_url:                          # ap dung lan luot len duong dan da giai ma va bo query
+    - {mau: '^(/m)?/filter/.*$', thay: '\1/filter/{bo_loc}'}
+    - {mau: '^(/m)?/ajaxFilter/.*$', thay: '\1/ajaxFilter/{bo_loc}'}
+    - {mau: '^((?:/m)?/product)/\d+(?:/.*)?$', thay: '\1/{id}'}
+    - {mau: '^((?:/m)?/article)/\d+(?:/.*)?$', thay: '\1/{id}'}
+    - {mau: '^((?:/m)?/browse)/.*$', thay: '\1/{nhom}'}
+    - {mau: '/\d+x\d+(?=/|$)', thay: '/{size}'}
+    - {mau: '/\d+(?=/|$)', thay: '/{id}'}
+  geo:
+    cot_giu: [quoc_gia, bang, thanh_pho]
+    nhan_khong_ro: "(khong ro)"
 
 phan_tich:
   ma_loi_5xx: [500, 501, 502, 503, 504]   # theo cau hoi: loi 5xx
