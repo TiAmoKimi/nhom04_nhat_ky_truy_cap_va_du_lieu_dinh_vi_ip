@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import ast
 import re
 import logging
 
+from typing import Any
 from pathlib import Path
 from itertools import islice
 from collections.abc import Iterator
@@ -95,11 +97,12 @@ class NapGeoIpCsv(BoNapDuLieu):
 
 class NapNhatKyLog(BoNapDuLieu):
     """Nap tep nhat ky truy cap may chu web (access.log) theo tung khoi.
+    
     Doc theo khoi nho de tranh tran bo nho va kiem tra tinh hop le cua 
-    cac cot bat buoc
+    cac cot bat buoc.
     Lop nay phu trach viec: chia khoi, dem dong, bao loi"""
 
-    TEP_NGUON = "access log"
+    TEP_NGUON = "nhat ky truy cap"
 
     def __init__(
         self,
@@ -108,21 +111,22 @@ class NapNhatKyLog(BoNapDuLieu):
         bo_phan_giai: BoPhanGiaiLog
     ) -> None:
         
-        super().__init__(duong_dan, cau_hinh) #lop cha NapNguon thuc hien cac thuoc tinh chung
+        super().__init__(duong_dan, cau_hinh) #lop cha BoNapDuLieu thuc hien cac thuoc tinh chung
         self.bo_phan_giai = bo_phan_giai
         self._so_dong_khong_khop = 0
 
-        @property
-        def so_dong_khong_khop(self) -> int:
-            """So dong khong khop khuon ơ lan nap gan nhat (0 neu chua nap)"""
-            return self._so_dong_khong_khop
+
+    @property
+    def so_dong_khong_khop(self) -> int:
+        """So dong khong khop khuon ơ lan nap gan nhat (0 neu chua nap)"""
+        return self._so_dong_khong_khop
 
 
     def nap(self) -> pd.DataFrame:
         """Doc access.log theo khoi, cat dong va gop thanh mot bang"""
         
         tep = self.duong_dan
-        ten_cot = self.cau_hinh.lay("cot", "nhat_ky")
+        ten_cot = self.cau_hinh.lay("lam_sach", "cot_bat_buoc")
         self._so_dong_khong_khop = 0
         so_dong_doc = 0
         cac_bang = []
@@ -165,3 +169,4 @@ class NapNhatKyLog(BoNapDuLieu):
                     yield [dong.rstrip("\r\n") for dong in khoi]
         except FileNotFoundError as loi:
             raise LoiDuAnNhatKy(f"khong tim thay tep: {tep.name}") from loi
+
