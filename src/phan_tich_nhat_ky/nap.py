@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
-from typing import Any
+import re
+import logging
+
+from pathlib import Path
+from itertools import islice
+from collections.abc import Iterator
 
 import pandas as pd
 
-from .lop_co_so import LoiNapDuLieu, NapNguon
-
+from .lop_co_so import BoNapDuLieu, DinhDangDuLieuError, LoiDuAnNhatKy, ThieuCotError
+from .cau_hinh import CauHinhDuAn
 
 class NapGeoIpCsv(BoNapDuLieu):
     """Nap bang GeoIP (CSV khong co dong tieu de), dat ten cot va doi IP sang so.
@@ -81,34 +86,82 @@ class NapGeoIpCsv(BoNapDuLieu):
         Tra ve:
             Cot Int64 cung chi so; dia chi sai dinh dang (hoac thieu) thanh <NA>.
         """
-        if bang.shape[1] != len(ten_cot):
-            raise LoiNapDuLieu(
-                f"Tep {ten_tep} co {bang.shape[1]} cot, "
-                f"nhung cau_hinh.yaml khai bao {len(ten_cot)} cot cho geolite"
-            )
+        hop_le = ip.str.fullmatch(r"(\d{1,3}\.){3}\d{1,3}", na=False)
+        bat = ip.where(hop_le, "0.0.0.0").str.split(".", expand=True).astype("int64")
+        hop_le &= (bat <= 255).all(axis=1)
+        so = bat[0] * 2**24 + bat[1] * 2**16 + bat[2] * 2**8 + bat[3]
+        return so.astype("Int64").where(hop_le)
 
 
-class NapNhatKyLog(NapNguon):
+class NapNhatKyLog(BoNapDuLieu):
     """Nap tep nhat ky truy cap may chu web (access.log) theo tung khoi.
     Doc theo khoi nho de tranh tran bo nho va kiem tra tinh hop le cua 
-    cac cot bat buoc"""
+    cac cot bat buoc
+    Lop nay phu trach viec: chia khoi, dem dong, bao loi"""
 
-    def __init__()
+    TEP_NGUON = "access log"
 
-
-    @classmethod
-    def tu_cau_hinh()
-
-    def nap(self)
-        """Nap toan bo du lieu tu access.log thanh bang pandas DataFrame
-        chua cac truong bat buoc.
-        Khi LoiNapDuLieu bao tep khong ton tai, rong hoac thieu cot bat buoc -> xu li"""
-
-
-    def doc_theo_khoi()
-        """Doc access.log thanh nhieu khoi nho va gop thanh bang chua dong chua hop le hoan toan.
-        Khi LoiNapDuLieu bao tep rong hoac khong co dong nao hop le -> xu li"""
+    def __init__(
+        self,
+        duong_dan: str | Path,
+        cau_hinh: CauHinhDuAn,
+        bo_phan_giai: BoPhanGiaiLog
+    ) -> None:
         
+        super().__init__(duong_dan, cau_hinh) #lop cha NapNguon thuc hien cac thuoc tinh chung
+        self.bo_phan_giai = bo_phan_giai
+        self._so_dong_khong_khop = 0
 
-    def xu_ly_mot_khoi()
-        """Phan giai mot khoi dong tho va cap nhat bo dem tien do."""
+        @property
+        def so_dong_khong_khop(self) -> int:
+            """So dong khong khop khuon ơ lan nap gan nhat (0 neu chua nap)"""
+            return self._so_dong_khong_khop
+
+
+    def nap(self) -> pd.DataFrame:
+        """Doc access.log theo khoi, cat dong va gop thanh mot bang"""
+        
+        tep = self.duong_dan
+        ten_cot = self.cau_hinh.lay("cot", "nhat_ky")
+        self._so_dong_khong_khop = 0
+        so_dong_doc = 0
+        cac_bang = []
+
+        for khoi in self.doc_theo_khoi(tep):
+            so_dong_doc += len(khoi)
+            bang_khoi = self.bo_phan_giai.phan_giai_khoi(khoi)
+            self._so_dong_khong_khop += len(khoi) - len(bang_khoi)
+            if not bang_khoi.empty:
+                cac_bang.append(bang_khoi)
+
+        if so_dong_doc == 0:
+            raise ThieuCotError(ten_cot)
+        if not cac_bang:
+            raise DinhDangDuLieuError(1, f"{tep.name} khong co dong nao khop khuon")
+
+        bang = pd.concat(cac_bang, ignore_index=True)
+        self.kiem_tra_cot(bang, ten_cot)
+        if self._so_dong_khong_khop:
+            logging.getLogger(__name__).warning("%s: bo %d/%d dong khong khop khuon", tep.name, self._so_dong_khong_khop, so_dong_doc)
+        
+        self.ghi_log_tien_do(len(bang), tep.name)
+        return bang
+
+
+    def doc_theo_khoi(self, tep: Path) -> Iterator[list[str]]:
+        """Doc tep van ban, moi lan tra ve mot khoi dong de tranh tran bo nho"""
+        
+        ma_hoa = self.cau_hinh.lay("nap", "ma_hoa")
+        kich_thuoc = int(self.cau_hinh.lay("nap", "kich_thuoc_khoi"))
+        if kich_thuoc < 1:
+            raise LoiDuAnNhatKy(f"nap.kich_thuoc_khoi phai >= 1")
+
+        try:
+            with tep.open("r", encoding=ma_hoa, errors="replace") as luong:
+                while True:
+                    khoi = list(islice(luong, kich_thuoc))
+                    if not khoi:
+                        return
+                    yield [dong.rstrip("\r\n") for dong in khoi]
+        except FileNotFoundError as loi:
+            raise LoiDuAnNhatKy(f"khong tim thay tep: {tep.name}") from loi
