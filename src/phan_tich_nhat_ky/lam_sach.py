@@ -1,0 +1,115 @@
+"""Cac lop lam sach nhat ky truy cap: thieu/trung/sai kieu, URL, bot, danh gia, ghep GeoIP."""
+from __future__ import annotations
+
+import logging
+import re
+from urllib.parse import unquote
+
+import numpy as np
+import pandas as pd
+
+from .cau_hinh import CauHinhDuAn
+from .lop_co_so import DinhDangDuLieuError, LoiDuAnNhatKy, ThieuCotError
+from .nap import NapGeoIpCsv
+
+_LOG = logging.getLogger(__name__)
+_COT_KHOP = "khop_khoang"
+_KIEM_KIEU = {"int": pd.api.types.is_interger_dtype, "datetime": pd.api.types.is_datetime64_any_dtype,}
+
+def _ghi_log(buoc: str, vao: int, ra: int, ly_do: str) -> None:
+    _LOG.info("[lam_sach] %s: vao %d dong, ra %d dong, loai %d (%s)", buoc, vao, ra, vao-ra, ly_do)
+
+def _la_thieu(cot: pd.Series, dau_thieu: list[str]) -> pd.Series:
+    thieu = cot.isna()
+    if cot.dtype == object or pd.api.types.is_string_dtype(cot.dtype):
+        thieu - thieu | cot.isin(dau_thieu)
+    return thieu
+
+def _chua_tu_khoa(chuoi: pd.Series, tu_khoa: list[str]) -> pd.Series:
+    if not tu_khoa:
+        return pd.Series(False, index=chuoi.index)
+    mau = "|".join(re.escape(t) for t in tu_khoa)
+    return chuoi.str.contains(mau, case=False, regex=True, na=False)
+
+def _can_cot(bang: pd.DataFrame, cot: list[str]) -> None:
+    thieu = [c for c in cot if c not in bang.columns]
+    if thieu:
+        raise ThieuCotError(thieu)
+
+class BoLamSachDuLieu:
+    """Lam sach bang nhat ky: ep kieu, xu ly gia tri thieu, bo ban ghi trung, chuan hoa danh muc.
+    
+    Moi buoc tra ve bang moi, khong sua bang dau vao va giu nguyen chi so dong de BoDanhGiaChatLuong doi chieu truoc/sau.
+    """
+
+    def __init__(self, cau_hinh: CauHinhDuAn) -> None:
+        """Nhan cau hinh (quan he chua) de doc moi quy tac lam sach.
+        Tham so:
+            cau_hinh: doi tuong CauHinhDuAn, doc muc lam_sach va nap"""
+
+        self.cau_hinh = cau_hinh
+        self._dau_thieu: list[str] = [*cau_hinh.lay("lam_sach", "gia_tri_thieu_log"), ""]
+
+    def ep_kieu(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Ep cac cot khai bao trong lam_sac.kieu_cot ve so nguyen hoac thoi gian.
+        
+        Tham so:
+            df: bang nhat ky, cac cot con la chuoi.
+            
+        Ngoai le:
+            LoiDuAnNhatKy: khi kieu_cot khai bao kieu khong ho tro."""
+        moi: dict[str, pd.Series] = {}
+        for cot, loai in self.cau_hinh.lay("lam_sach", "kieu_cot").items():
+            if loai not in _KIEM_KIEU:
+                raise LoiDuAnNhatKy(f"lam_sach.kieu_cot.{cot}: kieu'{loai}' khong ho tro")
+            if cot not in df.columns or _KIEM_KIEU[loai](df[cot]):
+                continue
+            if loai == "init":
+                so = pd.to_numeric(df[cot], errors="coerce")
+                moi[cot] = so.where(so % 1 == 0).astype("Int64")
+            else:
+                gio = pd.to_datetime(df[cot], errors="coerce", utc=True, format=self.cau_hinh.lay("nap", "dinh_dang_thoi_gian"))
+                moi[cot] = gio.dt.tz_convert(self.cau_hinh.lay("nap", "mui_gio_server"))
+        return df.assign(**moi)
+
+    def xu_ly_gia_tri_thieu(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Doi dau thieu ('-', rong) thanh <NA>, loai dong thieu cot bat buoc, dien cot con lai.
+        
+        Tham so:
+            df: bang nhat ky.
+        Tra ve:
+            Bang moi khon con gia tri thieu o cac cot trong cot_bat_buoc va dien_thieu."""
+        moi = {}
+        for cot in df.columns:
+            thieu = _la_thieu(df[cot], self._dau_thieu)
+            if thieu.any():
+                moi[cot] = df[cot].mask(thieu)
+        bang = df.assign(**moi)
+        bat_buoc = self.cau_hinh.lay("lam_sach", "cot_bat_buoc")
+        giu = bang.dropna(subset=bat_buoc)
+        _ghi_log("xu_ly_gia_tri_thieu", len(df), len(giu), "thieu " + ", ".join(bat_buoc))
+        dien = self.cau_hinh.lay("lam_sach", "dien_thieu")
+        return giu.fillan({c: v for c, v in dien.items() if c in giu.columns})
+
+    def chuan_hoa_danh_muc(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Chuan hoa phuong_thuc (hoa, ngoai danh sach thanh KHAC) va them cot loa_thiet_bi.
+        Tham so:
+            df: bang nhat ky
+        Tra ve:
+            Bang moi co phuong_thuc da chuan hoa va cot loai_thiet_bi tu user_qgent"""
+        moi = {}
+        if "phuong_thuc" in df.columns:
+            pt = df["phuong_thuc"].str.strip().str.upper()
+            hop_le = self.cau_hinh.lay("lam_sach", "phuong_thuc_hop_le")
+            moi["phuong_thuc"] = pt.where(pt.isin(hop_le), "KHAC")
+        if "user_agent" in df.columns:
+            quy_tac = self.cau_hinh.lay("lam_sach", "chuan_hoa_danh_muc", "loai_thiet_bi")
+
+            def phan_loai(chuoi: str) -> str:
+                thap = str(chuoi).lower()
+                return next((n for n, tk in quy_tac.items() if any(t in thap for t in tk)), "khac")
+
+            duy_nhat = df["user_agent"].drop_duplicates()
+            nhan = dict(zip(duy_nhat, duy_nhat.map(phan_loai)))
+            moi["loai_thiet_bi"] = df["user_agent"]
+        

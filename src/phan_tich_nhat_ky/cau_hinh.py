@@ -9,7 +9,7 @@ from typing import Any
 
 import yaml
 
-from .lop_co_so import LoiCauHinh
+from .lop_co_so import LoiDuAnNhatKy
 
 MUC_BAT_BUOC = ("seed", "duong_dan", "nguon", "nap", "cot", "lam_sach", "phan_tich", "bieu_do")
 
@@ -25,17 +25,22 @@ class CauHinhDuAn:
             thu_muc_goc: thu muc goc kho ma.
 
         Ngoai le:
-            LoiCauHinh: khi thieu muc/khoa hoac gia tri sai.
+            LoiDuAnNhatKy: khi thieu muc/khoa hoac gia tri sai.
         """
         self._du = copy.deepcopy(du_lieu)
         self._goc = Path(thu_muc_goc)
         try:
-            self._kiem_tra()
+            self.kiem_tra_hop_le()
         except (KeyError, TypeError) as loi:
-            raise LoiCauHinh(f"cau_hinh.yaml thieu khoa hoac sai kieu: {loi}") from loi
+            raise LoiDuAnNhatKy(f"cau_hinh.yaml thieu khoa hoac sai kieu: {loi}") from loi
+
+    @property
+    def thu_muc_goc(self) -> Path:
+        """Tra ve duong dan thu muc goc cua du an"""
+        return self._goc
 
     @classmethod
-    def tu_tep(cls, duong_dan: str | Path = "cau_hinh.yaml",
+    def tai_cau_hinh(cls, duong_dan: str | Path = "cau_hinh.yaml",
                thu_muc_goc: Path | None = None) -> CauHinhDuAn:
         """Tao cau hinh tu mot tep YAML (duong dan tinh tu thu muc goc kho ma).
 
@@ -47,36 +52,41 @@ class CauHinhDuAn:
             Doi tuong CauHinhDuAn da kiem tra.
 
         Ngoai le:
-            LoiCauHinh: khi khong doc duoc tep hoac noi dung khong phai tu dien.
+            LoiDuAnNhatKy: khi khong doc duoc tep hoac noi dung khong phai tu dien.
         """
         goc = thu_muc_goc or Path(__file__).resolve().parents[2]
         try:
             du = yaml.safe_load((goc / duong_dan).read_text(encoding="utf-8"))
         except (OSError, yaml.YAMLError) as loi:
-            raise LoiCauHinh(f"Khong doc duoc {duong_dan}: {loi}") from loi
+            raise LoiDuAnNhatKy(f"Khong doc duoc {duong_dan}: {loi}") from loi
         if not isinstance(du, dict):
-            raise LoiCauHinh(f"{duong_dan} phai la mot tu dien o cap ngoai cung")
+            raise LoiDuAnNhatKy(f"{duong_dan} phai la mot tu dien o cap ngoai cung")
         return cls(du, goc)
 
-    def _kiem_tra(self) -> None:
+    def kiem_tra_hop_le(self) -> None:
+        """Kiem tra du muc, khoa va gia tri hop le (duong dan, regex, ma loi, mui gio, dpi).
+
+        Ngoai le:
+            LoiDuAnNhatKy: khi thieu muc/khoa, sai kieu hoac gia tri nam ngoai mien cho phep.
+        """
         d = self._du
         thieu = [m for m in MUC_BAT_BUOC if m not in d]
         if thieu:
-            raise LoiCauHinh(f"cau_hinh.yaml thieu muc: {', '.join(thieu)}")
+            raise LoiDuAnNhatKy(f"cau_hinh.yaml thieu muc: {', '.join(thieu)}")
         if isinstance(d["seed"], bool) or not isinstance(d["seed"], int):
-            raise LoiCauHinh("'seed' phai la so nguyen")
+            raise LoiDuAnNhatKy("'seed' phai la so nguyen")
         for p in [*d["duong_dan"].values(), *(n["duong_dan"] for n in d["nguon"])]:
             if (PurePosixPath(p).is_absolute() or PureWindowsPath(p).drive
                     or ".." in PurePosixPath(p).parts):
-                raise LoiCauHinh(f"Duong dan phai tuong doi, khong chua '..': {p}")
+                raise LoiDuAnNhatKy(f"Duong dan phai tuong doi, khong chua '..': {p}")
         try:
             re.compile(d["nap"]["mau_dong_log"])
         except re.error as loi:
-            raise LoiCauHinh(f"nap.mau_dong_log khong phai regex hop le: {loi}") from loi
+            raise LoiDuAnNhatKy(f"nap.mau_dong_log khong phai regex hop le: {loi}") from loi
         if not 100 <= d["phan_tich"]["nguong_ma_loi"] <= 599:
-            raise LoiCauHinh("phan_tich.nguong_ma_loi phai trong khoang 100-599")
+            raise LoiDuAnNhatKy("phan_tich.nguong_ma_loi phai trong khoang 100-599")
         if d["bieu_do"]["dpi"] < 150:
-            raise LoiCauHinh("bieu_do.dpi phai tu 150 tro len")
+            raise LoiDuAnNhatKy("bieu_do.dpi phai tu 150 tro len")
 
     def lay(self, *khoa: str) -> Any:
         """Lay gia tri long nhau, vi du lay("phan_tich", "top_n").
@@ -88,12 +98,12 @@ class CauHinhDuAn:
             Ban sao cua gia tri.
 
         Ngoai le:
-            LoiCauHinh: khi mot khoa khong ton tai.
+            LoiDuAnNhatKy: khi mot khoa khong ton tai.
         """
         gia_tri: Any = self._du
         for k in khoa:
             if not isinstance(gia_tri, dict) or k not in gia_tri:
-                raise LoiCauHinh(f"Khong co khoa cau hinh: {'.'.join(khoa)}")
+                raise LoiDuAnNhatKy(f"Khong co khoa cau hinh: {'.'.join(khoa)}")
             gia_tri = gia_tri[k]
         return copy.deepcopy(gia_tri)
 
@@ -107,7 +117,7 @@ class CauHinhDuAn:
             Duong dan noi voi thu muc goc.
 
         Ngoai le:
-            LoiCauHinh: khi khoa khong ton tai.
+            LoiDuAnNhatKy: khi khoa khong ton tai.
         """
         return self._goc / self.lay("duong_dan", khoa)
 
@@ -121,9 +131,9 @@ class CauHinhDuAn:
             Duong dan noi voi thu muc goc.
 
         Ngoai le:
-            LoiCauHinh: khi khong co nguon nao ten nhu vay.
+            LoiDuAnNhatKy: khi khong co nguon nao ten nhu vay.
         """
         for nguon in self._du["nguon"]:
             if nguon["ten"] == ten:
                 return self._goc / nguon["duong_dan"]
-        raise LoiCauHinh(f"Khong co nguon ten '{ten}' trong cau_hinh.yaml")
+        raise LoiDuAnNhatKy(f"Khong co nguon ten '{ten}' trong cau_hinh.yaml")
