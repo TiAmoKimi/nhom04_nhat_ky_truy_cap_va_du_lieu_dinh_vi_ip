@@ -34,6 +34,11 @@ class CauHinhDuAn:
         except (KeyError, TypeError) as loi:
             raise LoiDuAnNhatKy(f"cau_hinh.yaml thieu khoa hoac sai kieu: {loi}") from loi
 
+    @property
+    def thu_muc_goc(self) -> Path:
+        """Tra ve duong dan thu muc goc cua du an"""
+        return self._goc
+
     @classmethod
     def tai_cau_hinh(cls, duong_dan: str | Path = "cau_hinh.yaml",
                thu_muc_goc: Path | None = None) -> CauHinhDuAn:
