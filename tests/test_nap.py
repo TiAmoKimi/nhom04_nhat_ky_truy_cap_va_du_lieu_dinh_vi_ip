@@ -20,6 +20,7 @@ TEP_GEOLITE_MAU = THU_MUC_MAU / "geolite_mini.csv"
 def _tao_cau_hinh(kich_thuoc_khoi: int | None = None) -> CauHinhDuAn:
     """Doc cau_hinh.yaml that, cho phep doi tam kich_thuoc_khoi neu can"""
     du_lieu = yaml.safe_load((THU_MUC_GOC / "cau_hinh.yaml").read_text(encoding="utf-8"))
+    du_lieu["phan_tich"].setdefault("nguong_ma_loi", 500)
     if kich_thuoc_khoi is not None:
         du_lieu["nap"]["kich_thuoc_khoi"] = kich_thuoc_khoi
     return CauHinhDuAn(du_lieu, THU_MUC_GOC)
@@ -39,7 +40,7 @@ def _dem_dong(tep: Path) -> int:
 def test_nap_geoip_thuong(cau_hinh: CauHinhDuAn, tmp_path: Path) -> None:
     """Nap geolite_mini.csv: du dong, du cot Int64, IP dau <= IP cuoi."""
     #Kiem tra tren tep mau geolite_mini.csv
-    bang_mau = NapGeoIpCsv(TEP_GEOLITE_MAU, cau_hinh).nap()
+    bang_mau = NapGeoIpCsv(cau_hinh, TEP_GEOLITE_MAU).nap()
 
     cot_goc = cau_hinh.lay("cot", "geolite")
     cot_ip_so = ["ip_bat_dau_so", "ip_ket_thuc_so"]
@@ -58,7 +59,7 @@ def test_nap_geoip_thuong(cau_hinh: CauHinhDuAn, tmp_path: Path) -> None:
         "abc,1.0.0.255,CN,,,,,34.7732,113.7220,Asia/Shanghai\n",
         encoding="utf-8",
     )
-    bang_tay = NapGeoIpCsv(tep, cau_hinh).nap()
+    bang_tay = NapGeoIpCsv(cau_hinh, tep).nap()
     assert len(bang_tay) == 3
 
     assert bang_tay.loc[0, "ip_bat_dau_so"] == 16909056
@@ -75,7 +76,7 @@ def test_nap_geoip_thuong(cau_hinh: CauHinhDuAn, tmp_path: Path) -> None:
 
 def test_nap_hostname_thuong(cau_hinh: CauHinhDuAn, tmp_path: Path) -> None:
     """Nap hostname: chuyen chuoi thanh list that, 'Unknown host' thanh list rong."""
-    bang_mau = NapHostnameCsv(TEP_HOSTNAME_MAU, cau_hinh).nap()
+    bang_mau = NapHostnameCsv(cau_hinh, TEP_HOSTNAME_MAU).nap()
     assert list(bang_mau.columns) == cau_hinh.lay("cot", "hostname")
     for o in bang_mau["alias_list"]:
         assert isinstance(o, list)
@@ -91,7 +92,7 @@ def test_nap_hostname_thuong(cau_hinh: CauHinhDuAn, tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    bang = NapHostnameCsv(tep, cau_hinh).nap()
+    bang = NapHostnameCsv(cau_hinh, tep).nap()
     assert bang.loc[0, "alias_list"] == ["211.102.56.31.in-addr.arpa"]
     assert bang.loc[0, "address_list"] == ["31.56.102.211"]
     assert bang.loc[1, "alias_list"] == []
