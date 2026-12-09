@@ -153,6 +153,29 @@ class BoChuanHoaUrl:
         goc = urls.str.split(r"[?#]", n=1, regex=True).str[0]
         return goc.map(unquote, na_action="ignore")
 
+    def tao_mau_duong_dan(self, urls: pd.Series) -> pd.Series:
+        """Thay ID, kich thuoc, bo loc... bang mau theo lam_sach.mau_url
+        Tham so: urls: cot duong dan da giai ma.
+        Tra ve: Cot mau duong dan, vi du /image/{id}/productNode/{size}"""
+        mau = urls
+        for quy_tac in self.cau_hinh.lay("lam_sach", "mau_url"):
+            mau = mau.str.replace(quy_tac["mau"], quy_tac["thay"], regex=True)
+        return mau
+
+    def phan_nhom_url(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Them cot duong_dan_chuan va nhom_url, tinh tren URL duy nhat roi gan lai
+        Tham so: df: bang nhat ky co cot duong_dan
+        Tra ve: Bang moi them hai cot duong_dan_chuan va nhom_url
+        Ngoai le: ThieuCotError: khi bang khong co cot duong dan"""
+        _can_cot(df, ["duong_dan"])
+        duy_nhat = df["duong_dan"].drop_duplicates()
+        chuan = self.giai_ma_url(duy_nhat)
+        nhom = self.tao_mau_duong_dan(chuan)
+        return df.assign(
+            duong_dan_chuan=df["duong_dan"].map(dict(zip(duy_nhat, chuan))),
+            nhom_url=df["duong_dan"].map(dict(zip(duy_nhat, nhom))),
+        )
+
     
 
         
