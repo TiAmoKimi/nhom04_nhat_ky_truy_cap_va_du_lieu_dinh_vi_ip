@@ -176,6 +176,50 @@ class BoChuanHoaUrl:
             nhom_url=df["duong_dan"].map(dict(zip(duy_nhat, nhom))),
         )
 
+class BoLocBot:
+    """Nhan dien bot tu hostname (googlebot.com, search.msn.com) va user-agent."""
+
+    def __init__(self, cau_hinh: CauHinhDuAn):
+        """Nhan cua hinh de doc tu khoa bo va che do dah dau/ loai.
+        Tham so: cau_hinh: doi tuong CauHinhDuAn, doc lam_sach.bot"""
+        self.cau_hinh = cau_hinh
+
+    def nhan_dien_tu_hostname(self, hostname: pd.Series) -> pd.Series:
+        """Danh dau hostname chua tu khoa bot trong lam_sach.bot.hostname_chua.
+        Tham so: hostname: cot hostname dang chuoi
+        Tra ve: cot bool cung chi so, True khi hostname thuoc bot"""
+        return _chua_tu_khoa(hostname, self.cau_hinh.lay("lam_sach", "bot", "hostname_chua"))
+
+    def nhan_dien_tu_user_agent(self, user_agent: pd.Series) -> pd.Series:
+        """Danh user-agent chua tu khoa bot, tinh tren gia tri duy nhat cho nhanh
+        Tham so: user_agent: cot user-agent dang chuoi
+        Tra ve: Cot bool cung chi so, True khi user-agent thuoc bot"""
+        duy_nhat = user_agent.drop_duplicates()
+        tu_khoa = self.cau_hinh.lay("lam_sach", "bot", "user_agent_chua")
+        la_bot = _chua_tu_khoa(duy_nhat, tu_khoa)
+        return user_agent.map(dict(zip(duy_nhat, la_bot))).fillna(False).astype(bool)
+
+    def loc_bot(self, df: pd.Series, hostname: pd.DataFrame | None = None) -> pd.DataFrame:
+        """Them cot la_bot (hoac loai dong bot) theo user-agent va bang hostname cua IP
+        Tham so: df: bang nhat ky cot ip va user_agent
+        Tra ve: Bnag moi co cot la_bot; che do 'loai' thi bo luong cac dong la bot
+        Ngoai le: 
+            ThieuCotError: khi thieu cot ip/user_agent hoac cot cua bang host name
+            LoiDuAnNhatKy: khi lam_sach.bot.che_do khong phai danh dau hoac loai"""
+        bot = self.cau_hinh.lay("lam_sach", "bot")
+        if bot["che_do"] not in ("danh_dau", "loai"):
+            raise LoiDuAnNhatKy(f"lam_sach.bot.che_do phai la danh_dau/loai: {bot['che_do']!r}")
+        _can_cot(df, ["ip", "user_agent"])
+        if hostname is not None:
+            _can_cot(hostname, [bot["cot_khoa"], bot["cot_hostname"]])
+            theo_ten = self.nhan_dien_tu_hostname(hostname[bot["cot_hostname"]])
+            la_bot = la_bot | df["ip"].isin(hostname.loc[theo_ten, bot["cot_khoa"]])
+        ket_qua = df.assign(la_bot=la_bot)
+        if bot["che_do"] == "loai":
+            ket_qua = ket_qua.loc[~la_bot] #~la_bot tuc la dao nguoc gia tri bool cua la_bot
+        ly_do = f"{int(la_bot.sum())} dong la bot, che do {bot['che_do']}"
+        _ghi_log("loc_bot", len(df), len(ket_qua), ly_do)
+        return ket_qua
     
 
         
