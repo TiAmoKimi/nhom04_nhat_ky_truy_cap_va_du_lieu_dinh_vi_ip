@@ -2,15 +2,28 @@
 
 from __future__ import annotations
 
-import ast
 import re
+import logging
+import ast
+from typing import TYPE_CHECKING, Any
+
 from pathlib import Path
-from typing import Any
+from itertools import islice
+from collections.abc import Iterator
 
 import pandas as pd
 
 from .lop_co_so import BoNapDuLieu, DinhDangDuLieuError, LoiDuAnNhatKy, ThieuCotError
+from .cau_hinh import CauHinhDuAn
 
+_LOG = logging.getLogger(__name__)
+
+MAU_LOG_MAC_DINH = (
+    r'^(?P<ip>\S+) \S+ \S+ \[(?P<thoi_gian>[^\]]+)\] '
+    r'"(?P<phuong_thuc>\S+) (?P<duong_dan>\S+) (?P<giao_thuc>[^"]*)" '
+    r'(?P<ma_trang_thai>\d{3}) (?P<so_byte>\S+) '
+    r'"(?P<referer>[^"]*)" "(?P<user_agent>[^"]*)" "(?P<x_forwarded>[^"]*)"\s*$'
+)
 
 class NapGeoIpCsv(BoNapDuLieu):
     """Nap bang GeoIP (CSV khong co dong tieu de), dat ten cot va doi IP sang so.
@@ -89,8 +102,82 @@ class NapGeoIpCsv(BoNapDuLieu):
         hop_le &= (bat <= 255).all(axis=1)
         so = bat[0] * 2**24 + bat[1] * 2**16 + bat[2] * 2**8 + bat[3]
         return so.astype("Int64").where(hop_le)
+    
+
+class NapNhatKyLog(BoNapDuLieu):
+    """Nap tep nhat ky truy cap may chu web (access.log) theo tung khoi.
+    Doc theo khoi nho de tranh tran bo nho va kiem tra tinh hop le cua 
+    cac cot bat buoc
+    Lop nay phu trach viec: chia khoi, dem dong, bao loi"""
+
+    TEP_NGUON = "access log"
+
+    def __init__(
+        self,
+        duong_dan: str | Path,
+        cau_hinh: CauHinhDuAn,
+        bo_phan_giai: BoPhanGiaiLog
+    ) -> None:
+        
+        super().__init__(duong_dan, cau_hinh) #lop cha NapNguon thuc hien cac thuoc tinh chung
+        self.bo_phan_giai = bo_phan_giai
+        self._so_dong_khong_khop = 0
+
+        @property
+        def so_dong_khong_khop(self) -> int:
+            """So dong khong khop khuon ơ lan nap gan nhat (0 neu chua nap)"""
+            return self._so_dong_khong_khop
 
 
+    def nap(self) -> pd.DataFrame:
+        """Doc access.log theo khoi, cat dong va gop thanh mot bang"""
+        
+        tep = self.duong_dan
+        ten_cot = self.cau_hinh.lay("cot", "nhat_ky")
+        self._so_dong_khong_khop = 0
+        so_dong_doc = 0
+        cac_bang = []
+
+        for khoi in self.doc_theo_khoi(tep):
+            so_dong_doc += len(khoi)
+            bang_khoi = self.bo_phan_giai.phan_giai_khoi(khoi)
+            self._so_dong_khong_khop += len(khoi) - len(bang_khoi)
+            if not bang_khoi.empty:
+                cac_bang.append(bang_khoi)
+
+        if so_dong_doc == 0:
+            raise ThieuCotError(ten_cot)
+        if not cac_bang:
+            raise DinhDangDuLieuError(1, f"{tep.name} khong co dong nao khop khuon")
+
+        bang = pd.concat(cac_bang, ignore_index=True)
+        self.kiem_tra_cot(bang, ten_cot)
+        if self._so_dong_khong_khop:
+            logging.getLogger(__name__).warning("%s: bo %d/%d dong khong khop khuon", tep.name, self._so_dong_khong_khop, so_dong_doc)
+        
+        self.ghi_log_tien_do(len(bang), tep.name)
+        return bang
+
+
+    def doc_theo_khoi(self, tep: Path) -> Iterator[list[str]]:
+        """Doc tep van ban, moi lan tra ve mot khoi dong de tranh tran bo nho"""
+        
+        ma_hoa = self.cau_hinh.lay("nap", "ma_hoa")
+        kich_thuoc = int(self.cau_hinh.lay("nap", "kich_thuoc_khoi"))
+        if kich_thuoc < 1:
+            raise LoiDuAnNhatKy(f"nap.kich_thuoc_khoi phai >= 1")
+
+        try:
+            with tep.open("r", encoding=ma_hoa, errors="replace") as luong:
+                while True:
+                    khoi = list(islice(luong, kich_thuoc))
+                    if not khoi:
+                        return
+                    yield [dong.rstrip("\r\n") for dong in khoi]
+        except FileNotFoundError as loi:
+            raise LoiDuAnNhatKy(f"khong tim thay tep: {tep.name}") from loi
+
+        
 class NapHostnameCsv(BoNapDuLieu):
     """Nap client_hostname.csv va doi alias_list, address_list sang list."""
 
@@ -121,7 +208,7 @@ class NapHostnameCsv(BoNapDuLieu):
         return bang
 
     @staticmethod
-    def parse_danh_sach(gia_tri: Any) -> list[str]:
+    def parse_danh_sach(gia_tri: any) -> list[str]:
         """Doi chuoi dang \"['a']\" thanh ['a']; o thieu hoac loi tra ve []."""
         if not isinstance(gia_tri, str) or not gia_tri.startswith(("['", "[]")):
             return []
@@ -131,48 +218,137 @@ class NapHostnameCsv(BoNapDuLieu):
         except (ValueError, SyntaxError) as loi:
             raise DinhDangDuLieuError(0, f"Danh sach sai dinh dang: {gia_tri}") from loi
 
-class NapHostnameCsv(BoNapDuLieu):
-    """Nap client_hostname.csv va doi alias_list, address_list sang list."""
 
+class BoPhanGiaiLog:
+    """Tach dong log thanh cac truong theo mau cau hinh va chuan hoa thoi gian."""
 
-    TEN_NGUON = "hostname"
+    COT = (
+        "ip",
+        "thoi_gian",
+        "phuong_thuc",
+        "duong_dan",
+        "giao_thuc",
+        "ma_trang_thai",
+        "so_byte",
+        "referer",
+        "user_agent",
+        "x_forwarded",
+    )
 
+    def __init__(
+        self,
+        cau_hinh: CauHinhDuAn | None = None,
+        mau_dong_log: str | None = None,
+        dinh_dang_thoi_gian: str = "%d/%b/%Y:%H:%M:%S %z",
+        mui_gio_server: str = "Asia/Tehran",
+    ) -> None:
+        self.cau_hinh = cau_hinh
 
-    def nap(self) -> pd.DataFrame:
-        """Doc CSV, kiem tra cot, tach hai cot danh sach."""
-        tep = self.duong_dan
-        ten_cot: list[str] = self.cau_hinh.lay("cot", "hostname")
-        ma_hoa: str = self.cau_hinh.lay("nap", "ma_hoa")
+        mau = mau_dong_log
+        if mau is None and cau_hinh is not None:
+            try:
+                mau = cau_hinh.lay("nap", "mau_dong_log")
+            except LoiDuAnNhatKy:
+                mau = None
+
+        self.dinh_dang_thoi_gian = (
+            cau_hinh.lay("nap", "dinh_dang_thoi_gian")
+            if cau_hinh is not None and self._co_khoa("nap", "dinh_dang_thoi_gian")
+            else dinh_dang_thoi_gian
+        )
+        self.mui_gio_server = (
+            cau_hinh.lay("nap", "mui_gio_server")
+            if cau_hinh is not None and self._co_khoa("nap", "mui_gio_server")
+            else mui_gio_server
+        )
+
+        mau_su_dung = mau or MAU_LOG_MAC_DINH
         try:
-            bang = pd.read_csv(tep, dtype=str, encoding=ma_hoa)
-        except FileNotFoundError as loi:
-            raise LoiDuAnNhatKy(f"Khong tim thay tep hostname: {tep.name}") from loi
-        except pd.errors.EmptyDataError as loi:
-            raise ThieuCotError(ten_cot) from loi
-        except (pd.errors.ParserError, UnicodeDecodeError) as loi:
-            khop = re.search(r"line (\d+)", str(loi))
-            raise DinhDangDuLieuError(
-                int(khop.group(1)) if khop else 0,
-                f"{tep.name} sai CSV hoac ma hoa",
-            ) from loi
+            self._mau = re.compile(mau_su_dung)
+        except re.error as loi:
+            raise LoiDuAnNhatKy(f"mau_dong_log khong hop le: {loi}") from loi
 
+        self._so_dong_loi = 0
 
-        self.kiem_tra_cot(bang, ten_cot)
-        for cot in ("alias_list", "address_list"):
-            bang[cot] = bang[cot].map(self.parse_danh_sach)
-        self.ghi_log_tien_do(len(bang), tep.name)
+    def _co_khoa(self, *khoa: str) -> bool:
+        if self.cau_hinh is None:
+            return False
+        try:
+            self.cau_hinh.lay(*khoa)
+            return True
+        except LoiDuAnNhatKy:
+            return False
+
+    @property
+    def so_dong_loi(self) -> int:
+        """Tong so dong bi bo tu khi tao doi tuong."""
+        return self._so_dong_loi
+
+    def phan_giai_dong(self, dong: str, so_dong: int = 0) -> dict[str, Any]:
+        """Tach mot dong log thanh dict cac truong."""
+        khop = self._mau.match(dong.rstrip("\r\n"))
+        if khop is None:
+            raise DinhDangDuLieuError(so_dong, f"khong khop mau log: {dong[:80]}")
+
+        du_lieu: dict[str, Any] = khop.groupdict()
+        for cot in self.COT:
+            du_lieu.setdefault(cot, None)
+        return du_lieu
+
+    def phan_giai_khoi(self, cac_dong: list[str]) -> pd.DataFrame:
+        """Tach mot khoi dong log thanh DataFrame va cap nhat so dong loi."""
+        ban_ghi: list[dict[str, Any]] = []
+        so_loi_mau = 0
+
+        for chi_so, dong in enumerate(cac_dong, start=1):
+            try:
+                ban_ghi.append(self.phan_giai_dong(dong, so_dong=chi_so))
+            except DinhDangDuLieuError:
+                so_loi_mau += 1
+
+        if not ban_ghi:
+            self._so_dong_loi += len(cac_dong)
+            return pd.DataFrame(columns=list(self.COT))
+
+        bang = pd.DataFrame(ban_ghi)
+        for cot in self.COT:
+            if cot not in bang.columns:
+                bang[cot] = None
+        bang = bang[list(self.COT)]
+
+        bang["thoi_gian"] = self.chuyen_thoi_gian(bang["thoi_gian"])
+
+        ma_so = pd.to_numeric(bang["ma_trang_thai"], errors="coerce")
+        bang["ma_trang_thai"] = ma_so.astype("Int16")
+
+        byte_thay_the = bang["so_byte"].replace("-", "0")
+        byte_so = pd.to_numeric(byte_thay_the, errors="coerce")
+        bang["so_byte"] = byte_so.astype("Int64")
+
+        hop_le = bang["thoi_gian"].notna()
+        so_loi_gio = int((~hop_le).sum())
+        bang = bang.loc[hop_le].reset_index(drop=True)
+
+        tong_loi = so_loi_mau + so_loi_gio
+        self._so_dong_loi += tong_loi
+        if tong_loi > 0:
+            _LOG.warning(
+                "Bo %d/%d dong loi trong khoi log (sai mau: %d, sai thoi gian: %d)",
+                tong_loi,
+                len(cac_dong),
+                so_loi_mau,
+                so_loi_gio,
+            )
         return bang
 
-
-    @staticmethod
-    def parse_danh_sach(gia_tri: Any) -> list[str]:
-        """Doi chuoi dang \"['a']\" thanh ['a']; o thieu hoac loi tra ve []."""
-        if not isinstance(gia_tri, str) or not gia_tri.startswith(("['", "[]")):
-            return []
-        try:
-            ket_qua = ast.literal_eval(gia_tri)
-            return [str(x).strip() for x in ket_qua] if isinstance(ket_qua, list) else []
-        except (ValueError, SyntaxError) as loi:
-            raise DinhDangDuLieuError(0, f"Danh sach sai dinh dang: {gia_tri}") from loi
-
-
+    def chuyen_thoi_gian(self, cot: pd.Series) -> pd.Series:
+        """Chuyen cot thoi gian ve datetime co mui gio cau hinh."""
+        gio = pd.to_datetime(
+            cot,
+            format=self.dinh_dang_thoi_gian,
+            errors="coerce",
+            utc=True,
+        )
+        if gio.empty:
+            return gio
+        return gio.dt.tz_convert(self.mui_gio_server)
