@@ -111,5 +111,50 @@ class BoLamSachDuLieu:
 
             duy_nhat = df["user_agent"].drop_duplicates()
             nhan = dict(zip(duy_nhat, duy_nhat.map(phan_loai)))
-            moi["loai_thiet_bi"] = df["user_agent"]
+            moi["loai_thiet_bi"] = df["user_agent"].map(nhan)
+        return df.assign(**moi)
+
+    def _kiem_tra_dau_vao(self, df: pd.DataFrame) -> None:
+        if len(df) == 0:
+            raise DinhDangDuLieuError(0, "bang rong, khong co dong nao de lam sach")
+        bat_buoc = self.cau_hinh.lay("lam_sach", "cot_bat_buoc")
+        _can_cot(df, bat_buoc)
+        for cot in bat_buoc:
+            if _la_thieu(df[cot], self._dau_thieu).all():
+                raise DinhDangDuLieuError(0, f"cot '{cot}' toan gia tri thieu")
+
+    def chay_tat_ca(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Chay lan luot; kiem tra dau vao, ep kieu, xu ly thieu, bo trung, chuan hoa danh muc
+        Tham so:
+            df: bang nhat ky tho (khong bi sua).
+        Tra ve:
+            Bang da lam sach.
+        Ngoai le:
+            DinhDangDuLieuError: khi bang rong hoac mot cot bat buoc toan gia tri thieu.
+            ThieuCotError: khi thieu cot bat buoc"""
+        self._kiem_tra_dau_vao(df)
+        bang = self.ep_kieu(df)
+        bang = self.xu_ly_gia_tri_thieu(bang)
+        return self.chuan_hoa_danh_muc(bang)
+
+class BoChuanHoaUrl: 
+    """Chuan hoa duong dan URL: giai ma phan tram, bo query, thay ID/kich thuoc bang mau."""
+
+    def __init__(self, cauhinh: CauHinhDuAn) -> None:
+        """Nhan cau hinh de doc danh sach quy tac mau_url.
+        Tham so: cau hinh CauHinhDuAn, doc lam_sach.mau_url."""
+        self.cau_hinh = self.cau_hinh
+
+    @staticmethod
+    def giai_ma_url(urls: pd.Series) -> pd.Series:
+        """Bo query/fragment roi giai ma phan tram (%D8%B3 thanh ky tu thuong).
+        Tham so: urls: cot duong dan dang chuoi.
+        Tra ve: Cot duong dan da giai ma, khong con phan sau dau ? hoac #"""
+        goc = urls.str.split(r"[?#]", n=1, regex=True).str[0]
+        return goc.map(unquote, na_action="ignore")
+
+    
+
+        
+        
         
