@@ -111,5 +111,117 @@ class BoLamSachDuLieu:
 
             duy_nhat = df["user_agent"].drop_duplicates()
             nhan = dict(zip(duy_nhat, duy_nhat.map(phan_loai)))
-            moi["loai_thiet_bi"] = df["user_agent"]
+            moi["loai_thiet_bi"] = df["user_agent"].map(nhan)
+        return df.assign(**moi)
+
+    def _kiem_tra_dau_vao(self, df: pd.DataFrame) -> None:
+        if len(df) == 0:
+            raise DinhDangDuLieuError(0, "bang rong, khong co dong nao de lam sach")
+        bat_buoc = self.cau_hinh.lay("lam_sach", "cot_bat_buoc")
+        _can_cot(df, bat_buoc)
+        for cot in bat_buoc:
+            if _la_thieu(df[cot], self._dau_thieu).all():
+                raise DinhDangDuLieuError(0, f"cot '{cot}' toan gia tri thieu")
+
+    def chay_tat_ca(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Chay lan luot; kiem tra dau vao, ep kieu, xu ly thieu, bo trung, chuan hoa danh muc
+        Tham so:
+            df: bang nhat ky tho (khong bi sua).
+        Tra ve:
+            Bang da lam sach.
+        Ngoai le:
+            DinhDangDuLieuError: khi bang rong hoac mot cot bat buoc toan gia tri thieu.
+            ThieuCotError: khi thieu cot bat buoc"""
+        self._kiem_tra_dau_vao(df)
+        bang = self.ep_kieu(df)
+        bang = self.xu_ly_gia_tri_thieu(bang)
+        return self.chuan_hoa_danh_muc(bang)
+
+class BoChuanHoaUrl: 
+    """Chuan hoa duong dan URL: giai ma phan tram, bo query, thay ID/kich thuoc bang mau."""
+
+    def __init__(self, cauhinh: CauHinhDuAn) -> None:
+        """Nhan cau hinh de doc danh sach quy tac mau_url.
+        Tham so: cau hinh CauHinhDuAn, doc lam_sach.mau_url."""
+        self.cau_hinh = self.cau_hinh
+
+    @staticmethod
+    def giai_ma_url(urls: pd.Series) -> pd.Series:
+        """Bo query/fragment roi giai ma phan tram (%D8%B3 thanh ky tu thuong).
+        Tham so: urls: cot duong dan dang chuoi.
+        Tra ve: Cot duong dan da giai ma, khong con phan sau dau ? hoac #"""
+        goc = urls.str.split(r"[?#]", n=1, regex=True).str[0]
+        return goc.map(unquote, na_action="ignore")
+
+    def tao_mau_duong_dan(self, urls: pd.Series) -> pd.Series:
+        """Thay ID, kich thuoc, bo loc... bang mau theo lam_sach.mau_url
+        Tham so: urls: cot duong dan da giai ma.
+        Tra ve: Cot mau duong dan, vi du /image/{id}/productNode/{size}"""
+        mau = urls
+        for quy_tac in self.cau_hinh.lay("lam_sach", "mau_url"):
+            mau = mau.str.replace(quy_tac["mau"], quy_tac["thay"], regex=True)
+        return mau
+
+    def phan_nhom_url(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Them cot duong_dan_chuan va nhom_url, tinh tren URL duy nhat roi gan lai
+        Tham so: df: bang nhat ky co cot duong_dan
+        Tra ve: Bang moi them hai cot duong_dan_chuan va nhom_url
+        Ngoai le: ThieuCotError: khi bang khong co cot duong dan"""
+        _can_cot(df, ["duong_dan"])
+        duy_nhat = df["duong_dan"].drop_duplicates()
+        chuan = self.giai_ma_url(duy_nhat)
+        nhom = self.tao_mau_duong_dan(chuan)
+        return df.assign(
+            duong_dan_chuan=df["duong_dan"].map(dict(zip(duy_nhat, chuan))),
+            nhom_url=df["duong_dan"].map(dict(zip(duy_nhat, nhom))),
+        )
+
+class BoLocBot:
+    """Nhan dien bot tu hostname (googlebot.com, search.msn.com) va user-agent."""
+
+    def __init__(self, cau_hinh: CauHinhDuAn):
+        """Nhan cua hinh de doc tu khoa bo va che do dah dau/ loai.
+        Tham so: cau_hinh: doi tuong CauHinhDuAn, doc lam_sach.bot"""
+        self.cau_hinh = cau_hinh
+
+    def nhan_dien_tu_hostname(self, hostname: pd.Series) -> pd.Series:
+        """Danh dau hostname chua tu khoa bot trong lam_sach.bot.hostname_chua.
+        Tham so: hostname: cot hostname dang chuoi
+        Tra ve: cot bool cung chi so, True khi hostname thuoc bot"""
+        return _chua_tu_khoa(hostname, self.cau_hinh.lay("lam_sach", "bot", "hostname_chua"))
+
+    def nhan_dien_tu_user_agent(self, user_agent: pd.Series) -> pd.Series:
+        """Danh user-agent chua tu khoa bot, tinh tren gia tri duy nhat cho nhanh
+        Tham so: user_agent: cot user-agent dang chuoi
+        Tra ve: Cot bool cung chi so, True khi user-agent thuoc bot"""
+        duy_nhat = user_agent.drop_duplicates()
+        tu_khoa = self.cau_hinh.lay("lam_sach", "bot", "user_agent_chua")
+        la_bot = _chua_tu_khoa(duy_nhat, tu_khoa)
+        return user_agent.map(dict(zip(duy_nhat, la_bot))).fillna(False).astype(bool)
+
+    def loc_bot(self, df: pd.Series, hostname: pd.DataFrame | None = None) -> pd.DataFrame:
+        """Them cot la_bot (hoac loai dong bot) theo user-agent va bang hostname cua IP
+        Tham so: df: bang nhat ky cot ip va user_agent
+        Tra ve: Bnag moi co cot la_bot; che do 'loai' thi bo luong cac dong la bot
+        Ngoai le: 
+            ThieuCotError: khi thieu cot ip/user_agent hoac cot cua bang host name
+            LoiDuAnNhatKy: khi lam_sach.bot.che_do khong phai danh dau hoac loai"""
+        bot = self.cau_hinh.lay("lam_sach", "bot")
+        if bot["che_do"] not in ("danh_dau", "loai"):
+            raise LoiDuAnNhatKy(f"lam_sach.bot.che_do phai la danh_dau/loai: {bot['che_do']!r}")
+        _can_cot(df, ["ip", "user_agent"])
+        if hostname is not None:
+            _can_cot(hostname, [bot["cot_khoa"], bot["cot_hostname"]])
+            theo_ten = self.nhan_dien_tu_hostname(hostname[bot["cot_hostname"]])
+            la_bot = la_bot | df["ip"].isin(hostname.loc[theo_ten, bot["cot_khoa"]])
+        ket_qua = df.assign(la_bot=la_bot)
+        if bot["che_do"] == "loai":
+            ket_qua = ket_qua.loc[~la_bot] #~la_bot tuc la dao nguoc gia tri bool cua la_bot
+        ly_do = f"{int(la_bot.sum())} dong la bot, che do {bot['che_do']}"
+        _ghi_log("loc_bot", len(df), len(ket_qua), ly_do)
+        return ket_qua
+    
+
+        
+        
         
