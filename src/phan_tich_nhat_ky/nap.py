@@ -8,7 +8,7 @@ import logging
 import ast
 from typing import TYPE_CHECKING, Any
 
-from typing import Any
+from typing import Any, TYPE_CHECKING
 from pathlib import Path
 from itertools import islice
 from collections.abc import Iterator
@@ -113,17 +113,17 @@ class NapNhatKyLog(BoNapDuLieu):
     cac cot bat buoc.
     Lop nay phu trach viec: chia khoi, dem dong, bao loi"""
 
-    TEP_NGUON = "nhat ky truy cap"
+    TEN_NGUON = "nhat ky truy cap"
 
     def __init__(
         self,
-        duong_dan: str | Path,
         cau_hinh: CauHinhDuAn,
-        bo_phan_giai: BoPhanGiaiLog
+        duong_dan: str | Path,
+        bo_phan_giai: BoPhanGiaiLog | None = None
     ) -> None:
         
-        super().__init__(duong_dan, cau_hinh) #lop cha BoNapDuLieu thuc hien cac thuoc tinh chung
-        self.bo_phan_giai = bo_phan_giai
+        super().__init__(cau_hinh, duong_dan) #lop cha BoNapDuLieu thuc hien cac thuoc tinh chung
+        self.bo_phan_giai = bo_phan_giai if bo_phan_giai is not None else BoPhanGiaiLog(cau_hinh)
         self._so_dong_khong_khop = 0
 
 
@@ -213,7 +213,7 @@ class NapHostnameCsv(BoNapDuLieu):
         return bang
 
     @staticmethod
-    def parse_danh_sach(gia_tri: any) -> list[str]:
+    def parse_danh_sach(gia_tri: Any) -> list[str]:
         """Doi chuoi dang \"['a']\" thanh ['a']; o thieu hoac loi tra ve []."""
         if not isinstance(gia_tri, str) or not gia_tri.startswith(("['", "[]")):
             return []
@@ -223,6 +223,10 @@ class NapHostnameCsv(BoNapDuLieu):
         except (ValueError, SyntaxError) as loi:
             raise DinhDangDuLieuError(0, f"Danh sach sai dinh dang: {gia_tri}") from loi
 
+<<<<<<< HEAD
+=======
+
+>>>>>>> origin/dung/nap
 class BoPhanGiaiLog:
     """Tach dong log thanh cac truong theo mau cau hinh va chuan hoa thoi gian."""
 
@@ -355,7 +359,11 @@ class BoPhanGiaiLog:
         )
         if gio.empty:
             return gio
+<<<<<<< HEAD
         return gio.dt.tz_convert(self.mui_gio_server)
 =======
             raise LoiDuAnNhatKy(f"khong tim thay tep: {tep.name}") from loi
 >>>>>>> origin/dung/lam-sach
+=======
+        return gio.dt.tz_convert(self.mui_gio_server)
+>>>>>>> origin/dung/nap
