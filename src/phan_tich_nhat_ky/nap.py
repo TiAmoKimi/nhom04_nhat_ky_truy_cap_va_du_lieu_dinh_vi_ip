@@ -5,8 +5,6 @@ from __future__ import annotations
 import ast
 import re
 import logging
-import ast
-from typing import TYPE_CHECKING, Any
 
 from typing import Any, TYPE_CHECKING
 from pathlib import Path
@@ -117,12 +115,12 @@ class NapNhatKyLog(BoNapDuLieu):
 
     def __init__(
         self,
-        cau_hinh: CauHinhDuAn,
         duong_dan: str | Path,
+        cau_hinh: CauHinhDuAn,
         bo_phan_giai: BoPhanGiaiLog | None = None
     ) -> None:
         
-        super().__init__(cau_hinh, duong_dan) #lop cha BoNapDuLieu thuc hien cac thuoc tinh chung
+        super().__init__(duong_dan, cau_hinh) #lop cha BoNapDuLieu thuc hien cac thuoc tinh chung
         self.bo_phan_giai = bo_phan_giai if bo_phan_giai is not None else BoPhanGiaiLog(cau_hinh)
         self._so_dong_khong_khop = 0
 
@@ -179,14 +177,13 @@ class NapNhatKyLog(BoNapDuLieu):
                         return
                     yield [dong.rstrip("\r\n") for dong in khoi]
         except FileNotFoundError as loi:
-<<<<<<< HEAD
             raise LoiDuAnNhatKy(f"khong tim thay tep: {tep.name}") from loi
 
-        
+
 class NapHostnameCsv(BoNapDuLieu):
     """Nap client_hostname.csv va doi alias_list, address_list sang list."""
 
-    TEN_NGUON = "hostname"
+    TEN_NGUON = "client hostname"
 
     def nap(self) -> pd.DataFrame:
         """Doc CSV, kiem tra cot, tach hai cot danh sach."""
@@ -223,10 +220,6 @@ class NapHostnameCsv(BoNapDuLieu):
         except (ValueError, SyntaxError) as loi:
             raise DinhDangDuLieuError(0, f"Danh sach sai dinh dang: {gia_tri}") from loi
 
-<<<<<<< HEAD
-=======
-
->>>>>>> origin/dung/nap
 class BoPhanGiaiLog:
     """Tach dong log thanh cac truong theo mau cau hinh va chuan hoa thoi gian."""
 
@@ -359,11 +352,4 @@ class BoPhanGiaiLog:
         )
         if gio.empty:
             return gio
-<<<<<<< HEAD
         return gio.dt.tz_convert(self.mui_gio_server)
-=======
-            raise LoiDuAnNhatKy(f"khong tim thay tep: {tep.name}") from loi
->>>>>>> origin/dung/lam-sach
-=======
-        return gio.dt.tz_convert(self.mui_gio_server)
->>>>>>> origin/dung/nap
