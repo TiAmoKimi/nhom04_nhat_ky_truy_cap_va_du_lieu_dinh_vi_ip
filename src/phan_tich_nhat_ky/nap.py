@@ -102,7 +102,7 @@ class NapGeoIpCsv(BoNapDuLieu):
         hop_le &= (bat <= 255).all(axis=1)
         so = bat[0] * 2**24 + bat[1] * 2**16 + bat[2] * 2**8 + bat[3]
         return so.astype("Int64").where(hop_le)
-
+    
 
 class NapNhatKyLog(BoNapDuLieu):
     """Nap tep nhat ky truy cap may chu web (access.log) theo tung khoi.
@@ -115,12 +115,12 @@ class NapNhatKyLog(BoNapDuLieu):
 
     def __init__(
         self,
-        cau_hinh: CauHinhDuAn,
         duong_dan: str | Path,
+        cau_hinh: CauHinhDuAn,
         bo_phan_giai: BoPhanGiaiLog | None = None
     ) -> None:
         
-        super().__init__(cau_hinh, duong_dan) #lop cha BoNapDuLieu thuc hien cac thuoc tinh chung
+        super().__init__(duong_dan, cau_hinh) #lop cha BoNapDuLieu thuc hien cac thuoc tinh chung
         self.bo_phan_giai = bo_phan_giai if bo_phan_giai is not None else BoPhanGiaiLog(cau_hinh)
         self._so_dong_khong_khop = 0
 
@@ -219,7 +219,6 @@ class NapHostnameCsv(BoNapDuLieu):
             return [str(x).strip() for x in ket_qua] if isinstance(ket_qua, list) else []
         except (ValueError, SyntaxError) as loi:
             raise DinhDangDuLieuError(0, f"Danh sach sai dinh dang: {gia_tri}") from loi
-
 
 class BoPhanGiaiLog:
     """Tach dong log thanh cac truong theo mau cau hinh va chuan hoa thoi gian."""

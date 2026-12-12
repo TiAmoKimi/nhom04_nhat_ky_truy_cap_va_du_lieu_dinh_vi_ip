@@ -6,6 +6,7 @@ import copy
 import re
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import yaml
 
@@ -13,6 +14,8 @@ from .lop_co_so import LoiDuAnNhatKy
 
 MUC_BAT_BUOC = ("seed", "duong_dan", "nguon", "nap", "cot", "lam_sach", "phan_tich", "bieu_do")
 
+def _la_so_nguyen(gia_tri: object) -> bool:
+    return isinstance(gia_tri, int) and not isinstance(gia_tri, bool)
 
 class CauHinhDuAn:
     """Doc, kiem tra va cung cap truy cap chi doc toi cau_hinh.yaml."""
@@ -73,20 +76,43 @@ class CauHinhDuAn:
         thieu = [m for m in MUC_BAT_BUOC if m not in d]
         if thieu:
             raise LoiDuAnNhatKy(f"cau_hinh.yaml thieu muc: {', '.join(thieu)}")
-        if isinstance(d["seed"], bool) or not isinstance(d["seed"], int):
+        if not _la_so_nguyen(d["seed"]):
             raise LoiDuAnNhatKy("'seed' phai la so nguyen")
+        self._kiem_tra_duong_dan(d)
+        self._kiem_tra_nap(d["nap"])
+        self._kiem_tra_phan_tich(d["phan_tich"])
+        if d["bieu_do"]["dpi"] < 150:
+            raise LoiDuAnNhatKy("bieu_do.dpi phai tu 150 tro len")
+
+    @staticmethod
+    def _kiem_tra_duong_dan(d: dict[str, Any]) -> None:
         for p in [*d["duong_dan"].values(), *(n["duong_dan"] for n in d["nguon"])]:
             if (PurePosixPath(p).is_absolute() or PureWindowsPath(p).drive
                     or ".." in PurePosixPath(p).parts):
                 raise LoiDuAnNhatKy(f"Duong dan phai tuong doi, khong chua '..': {p}")
+   
+    @staticmethod
+    def _kiem_tra_nap(nap: dict[str, Any]) -> None:
         try:
-            re.compile(d["nap"]["mau_dong_log"])
+            re.compile(nap["mau_dong_log"])
         except re.error as loi:
             raise LoiDuAnNhatKy(f"nap.mau_dong_log khong phai regex hop le: {loi}") from loi
-        if not 100 <= d["phan_tich"]["nguong_ma_loi"] <= 599:
-            raise LoiDuAnNhatKy("phan_tich.nguong_ma_loi phai trong khoang 100-599")
-        if d["bieu_do"]["dpi"] < 150:
-            raise LoiDuAnNhatKy("bieu_do.dpi phai tu 150 tro len")
+        if not _la_so_nguyen(nap["kich_thuoc_khoi"]) or nap["kich_thuoc_khoi"] < 1:
+            raise LoiDuAnNhatKy("nap.kich_thuoc_khoi phai la so nguyen duong")
+        try:
+            ZoneInfo(nap["mui_gio_server"])
+        except (KeyError, ValueError) as loi:    # ZoneInfoNotFoundError la lop con cua KeyError
+            raise LoiDuAnNhatKy(f"nap.mui_gio_server khong phai mui gio hop le: {loi}") from loi
+
+    @staticmethod
+    def _kiem_tra_phan_tich(pt: dict[str, Any]) -> None:
+        ma_loi = pt["ma_loi_5xx"]
+        if (not isinstance(ma_loi, list) or not ma_loi
+                or not all(_la_so_nguyen(m) and 500 <= m <= 599 for m in ma_loi)):
+            raise LoiDuAnNhatKy("phan_tich.ma_loi_5xx phai la danh sach khong rong cac ma 500-599")
+        for khoa in ("nguong_toi_thieu_request", "top_n"):
+            if not _la_so_nguyen(pt[khoa]) or pt[khoa] < 1:
+                raise LoiDuAnNhatKy(f"phan_tich.{khoa} phai la so nguyen duong")
 
     def lay(self, *khoa: str) -> Any:
         """Lay gia tri long nhau, vi du lay("phan_tich", "top_n").
