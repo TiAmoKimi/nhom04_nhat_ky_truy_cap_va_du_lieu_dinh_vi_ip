@@ -115,8 +115,8 @@ class NapNhatKyLog(BoNapDuLieu):
 
     def __init__(
         self,
-        duong_dan: str | Path,
         cau_hinh: CauHinhDuAn,
+        duong_dan: str | Path,
         bo_phan_giai: BoPhanGiaiLog | None = None
     ) -> None:
         
