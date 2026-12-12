@@ -208,8 +208,10 @@ def test_nap_ca_bien(cau_hinh: CauHinhDuAn, tmp_path: Path) -> None:
         assert thong_tin.type is loi_mong_doi
 
     # Kich thuoc khoi 0 -> LoiDuAnNhatKy
+    cau_hinh_khoi_0 = _tao_cau_hinh()
+    cau_hinh_khoi_0._du["nap"]["kich_thuoc_khoi"] = 0
     with pytest.raises(LoiDuAnNhatKy):
-        NapNhatKyLog(_tao_cau_hinh(0), TEP_LOG_MAU).nap()
+        NapNhatKyLog(cau_hinh_khoi_0, TEP_LOG_MAU).nap()
 
     # Ca bien cua BoPhanGiaiLog
     bo = BoPhanGiaiLog(cau_hinh)
