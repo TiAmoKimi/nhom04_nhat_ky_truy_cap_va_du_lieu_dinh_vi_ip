@@ -115,12 +115,12 @@ class NapNhatKyLog(BoNapDuLieu):
 
     def __init__(
         self,
-        duong_dan: str | Path,
         cau_hinh: CauHinhDuAn,
+        duong_dan: str | Path,
         bo_phan_giai: BoPhanGiaiLog | None = None
     ) -> None:
         
-        super().__init__(duong_dan, cau_hinh) #lop cha BoNapDuLieu thuc hien cac thuoc tinh chung
+        super().__init__(cau_hinh, duong_dan) #lop cha BoNapDuLieu thuc hien cac thuoc tinh chung
         self.bo_phan_giai = bo_phan_giai if bo_phan_giai is not None else BoPhanGiaiLog(cau_hinh)
         self._so_dong_khong_khop = 0
 
