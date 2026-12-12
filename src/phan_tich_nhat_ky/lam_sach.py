@@ -14,7 +14,7 @@ from .nap import NapGeoIpCsv
 
 _LOG = logging.getLogger(__name__)
 _COT_KHOP = "khop_khoang"
-_KIEM_KIEU = {"int": pd.api.types.is_interger_dtype, "datetime": pd.api.types.is_datetime64_any_dtype,}
+_KIEM_KIEU = {"int": pd.api.types.is_integer_dtype, "datetime": pd.api.types.is_datetime64_any_dtype,}
 
 def _ghi_log(buoc: str, vao: int, ra: int, ly_do: str) -> None:
     _LOG.info("[lam_sach] %s: vao %d dong, ra %d dong, loai %d (%s)", buoc, vao, ra, vao-ra, ly_do)
@@ -22,7 +22,7 @@ def _ghi_log(buoc: str, vao: int, ra: int, ly_do: str) -> None:
 def _la_thieu(cot: pd.Series, dau_thieu: list[str]) -> pd.Series:
     thieu = cot.isna()
     if cot.dtype == object or pd.api.types.is_string_dtype(cot.dtype):
-        thieu - thieu | cot.isin(dau_thieu)
+        thieu = thieu | cot.isin(dau_thieu)
     return thieu
 
 def _chua_tu_khoa(chuoi: pd.Series, tu_khoa: list[str]) -> pd.Series:
@@ -64,7 +64,7 @@ class BoLamSachDuLieu:
                 raise LoiDuAnNhatKy(f"lam_sach.kieu_cot.{cot}: kieu'{loai}' khong ho tro")
             if cot not in df.columns or _KIEM_KIEU[loai](df[cot]):
                 continue
-            if loai == "init":
+            if loai == "int":
                 so = pd.to_numeric(df[cot], errors="coerce")
                 moi[cot] = so.where(so % 1 == 0).astype("Int64")
             else:
@@ -89,7 +89,7 @@ class BoLamSachDuLieu:
         giu = bang.dropna(subset=bat_buoc)
         _ghi_log("xu_ly_gia_tri_thieu", len(df), len(giu), "thieu " + ", ".join(bat_buoc))
         dien = self.cau_hinh.lay("lam_sach", "dien_thieu")
-        return giu.fillan({c: v for c, v in dien.items() if c in giu.columns})
+        return giu.fillna({c: v for c, v in dien.items() if c in giu.columns})
 
     def chuan_hoa_danh_muc(self, df: pd.DataFrame) -> pd.DataFrame:
         """Chuan hoa phuong_thuc (hoa, ngoai danh sach thanh KHAC) va them cot loa_thiet_bi.
@@ -140,10 +140,10 @@ class BoLamSachDuLieu:
 class BoChuanHoaUrl: 
     """Chuan hoa duong dan URL: giai ma phan tram, bo query, thay ID/kich thuoc bang mau."""
 
-    def __init__(self, cauhinh: CauHinhDuAn) -> None:
+    def __init__(self, cau_hinh: CauHinhDuAn) -> None:
         """Nhan cau hinh de doc danh sach quy tac mau_url.
         Tham so: cau hinh CauHinhDuAn, doc lam_sach.mau_url."""
-        self.cau_hinh = self.cau_hinh
+        self.cau_hinh = cau_hinh
 
     @staticmethod
     def giai_ma_url(urls: pd.Series) -> pd.Series:
@@ -210,6 +210,7 @@ class BoLocBot:
         if bot["che_do"] not in ("danh_dau", "loai"):
             raise LoiDuAnNhatKy(f"lam_sach.bot.che_do phai la danh_dau/loai: {bot['che_do']!r}")
         _can_cot(df, ["ip", "user_agent"])
+        la_bot = self.nhan_dien_tu_user_agent(df["user_agent"])
         if hostname is not None:
             _can_cot(hostname, [bot["cot_khoa"], bot["cot_hostname"]])
             theo_ten = self.nhan_dien_tu_hostname(hostname[bot["cot_hostname"]])
@@ -222,6 +223,70 @@ class BoLocBot:
         return ket_qua
     
 
-        
-        
-        
+class BoDanhGiaChatLuong:
+    """Dem bon khuyet tat cua du lieu truoc va sau khi lam sach"""
+    def __init__(self, cau_hinh: CauHinhDuAn) -> None:
+        """Gan cau hinh du an de doc quy tac thieu, trung, kieu cot va danh muc"""
+        self.cau_hinh = cau_hinh
+        self._dau_thieu: list[str] = [*cau_hinh.lay("lam_sach", "gia_tri_thieu_log"), ""]
+
+    def dem_gia_tri_thieu(self, bang:pd.DataFrame, cot: list[str] | None = None) -> int:
+        """Dem tong so o thieu: NA, chuoi rong, ky hieu thieu trong log o cac cot chon"""
+        cot_xet = list(bang.columns) if cot is None else cot
+        return sum(int(_la_thieu(bang[ten], self._dau_thieu).sum()) for ten in cot_xet)
+
+    def dem_ban_ghi_trung(self, bang: pd.DataFrame, cot: list[str] | None = None) -> int:
+        """Dem so dong trung lap (tu ban sao thu 2) theo danh sach cot"""
+        cot_xet = self.cau_hinh.lay("lam_sach", "cot_xac_dinh_trung") if cot is None else cot
+        if not cot_xet:
+            return 0
+        return int(bang.duplicated(subset=cot_xet).sum())
+
+    def kiem_tra_kieu(self, bang: pd.DataFrame, cot: list[str] | None = None) -> int:
+        """Dem tong so o co gia tri nhung khong chuyen duoc sang kieu khai bao trong kieu_cot"""
+        cot_xet = list(bang.columns) if cot is None else cot
+        dinh_dang = self.cau_hinh.lay("nap", "dinh_dang_thoi_gian")
+        tong = 0
+
+        for ten, kieu in self.cau_hinh.lay("lam_sach", "kieu_cot").items():
+            if kieu not in _KIEM_KIEU:
+                raise LoiDuAnNhatKy(f"kieu_cot '{ten}': kieu '{kieu}' chua ho tro")
+            if ten not in cot_xet or ten not in bang.columns or _KIEM_KIEU[kieu](bang[ten]):
+                continue
+
+            gia_tri = bang[ten][~_la_thieu(bang[ten], self._dau_thieu)]
+            if kieu == "int":
+                so = pd.to_numeric(gia_tri, errors="coerce")
+                sai = so.isna() | (so % 1 != 0)
+            else:
+                sai = pd.to_numeric(gia_tri, format=dinh_dang, errors="coerce", utc=True).isna()
+            tong += int(sai.sum())
+        return tong
+
+    def dem_danh_muc(self, truoc: pd.DataFrame, sau: pd.DataFrame) -> int:
+        """Dem so nhan danh muc da duoc gop: so gia tri khac nhau cua cot goc tru cot chuan hoa"""
+        tong = 0
+        for goc, chuan in self.cau_hinh.lay("lam_sach", "cot_danh_muc").items():
+            if goc in truoc.columns and chuan in sau.columns:
+                so_truoc = int(truoc[goc].mask(_la_thieu(truoc[goc], self._dau_thieu)).nunique())
+                so_sau = int(sau[chuan].mask(_la_thieu(sau[chuan], self._dau_thieu)).nunique())
+                tong += max(0, so_truoc - so_sau)
+        return tong
+
+    def xuat_bao_cao(self, truoc: pd.DataFrame, sau: pd.DataFrame) -> dict[str, int]:
+        """Tong hop bon so lieu lam sach theo khuon thong_ke_lam_sach cua tom_tat.json"""
+        cot_bat_buoc = self.cau_hinh.lay("lam_sach", "cot_bat_buoc")
+        cot_kieu = list(self.cau_hinh.lay("lam_sach", "kieu_cot"))
+        cot_trung = self.cau_hinh.lay("lam_sach", "cot_xac_dinh_trung")
+        cot_danh_muc = self.cau_hinh.lay("lam_sach", "cot_danh_muc")
+
+        _can_cot(truoc, list(dict.fromkeys([*cot_bat_buoc, *cot_kieu, *cot_trung, *cot_danh_muc])))
+        _can_cot(sau, list(dict.fromkeys([*cot_bat_buoc, *cot_kieu, *cot_trung, *cot_danh_muc.values()])))
+
+        cot_chung = [c for c in truoc.columns if c in sau.columns]
+        return {
+            "gia_tri_thieu": max(0, self.dem_gia_tri_thieu(truoc, cot_chung) - self.dem_gia_tri_thieu(sau, cot_chung)),
+            "ban_ghi_trung": max(0, self.dem_ban_ghi_trung(truoc, cot_trung) - self.dem_ban_ghi_trung(sau, cot_trung)),
+            "kieu_sai": max(0, self.kiem_tra_kieu(truoc, cot_chung) - self.kiem_tra_kieu(sau, cot_chung)),
+            "danh_muc_chuan_hoa": self.dem_danh_muc(truoc, sau),
+        }
