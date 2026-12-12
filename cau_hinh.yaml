@@ -54,7 +54,7 @@ lam_sach:
   cot_xac_dinh_trung: []  # rong = so khop tren moi cot
   phuong_thuc_hop_le: [GET, POST, HEAD, PUT, DELETE, OPTIONS, PATCH]
   cot_danh_muc:
-    phuong thuc: phuong_thuc
+    phuong_thuc: phuong_thuc
     user_agent: loai_thiet_bi
     duong_dan: nhom_url
   bot:                             # cho BoLocBot
