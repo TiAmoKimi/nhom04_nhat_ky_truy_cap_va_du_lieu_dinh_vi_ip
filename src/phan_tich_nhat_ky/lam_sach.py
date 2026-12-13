@@ -299,3 +299,21 @@ class BoDanhGiaChatLuong:
             "kieu_sai": max(0, self.kiem_tra_kieu(truoc, cot_chung) - self.kiem_tra_kieu(sau, cot_chung)),
             "danh_muc_chuan_hoa": self.dem_danh_muc(truoc, sau),
         }
+
+def lam_sach(df: pd.DataFrame) -> pd.DataFrame:
+    """Lam sach bang nhat ky: thieu, trung, sai kieu, danh muc, nhom URL, danh dau bot.
+    Tham so: df: bang nhat ky tho (khong bi sua)
+    Tra ve: bang moi da lma sach; goi hai lan tren cung df cho 2 ket qua bang nhau.
+    Ngoai le: ThieuCotError: khi thieu cot bat buoc
+                DinhDangDuLieuError: khi bang rong hoac mot cot jbat buoc toan gia tri thieu."""
+    cau_hinh = CauHinhDuAn.tai_cau_hinh()
+    bang = BoLamSachDuLieu(cau_hinh).chay_tat_ca(df)
+    bang = BoChuanHoaUrl(cau_hinh).phan_nhom_url(bang)
+    return BoLocBot(cau_hinh).loc_bot(bang)
+
+def thong_ke_lam_sach(truoc: pd.DataFrame, sau: pd.DataFrame) -> dict[str, int]:
+    """Thong ke so 0/dong da xu ly giua bang truoc va sau lam sach.
+    Tham so: truoc: bang truoc lam sach
+             sau: bang sau lam sach
+    Tra ve: Tu dien bon khoa gia_tri_thieu, ban_ghi_trung, kieu_sai, danh_muc_chuan_hoa."""
+    return BoDanhGiaChatLuong(CauHinhDuAn.tai_cau_hinh()).xuat_bao_cao(truoc, sau)
