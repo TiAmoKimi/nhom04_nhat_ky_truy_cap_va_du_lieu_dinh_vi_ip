@@ -353,3 +353,12 @@ class BoPhanGiaiLog:
         if gio.empty:
             return gio
         return gio.dt.tz_convert(self.mui_gio_server)
+
+def nap_du_lieu(duong_dan: str | Path) -> pd.DataFrame:
+    """Nap mot tep nhat ky truy cap thanhbang (lop vo cua NapNhatKyLog).
+    Tham so: duong_dan: duong dan toi tep nhat ky truy cap.
+    Tra ve: Bang moi dong la moi request da tach ot
+    Ngoai le: LoiDuAnNhatKy: khi khong tim thay tep hoac cau hinh khong hop le
+              ThieuCotError: khi tep rong 
+              DinhDangDuLieuError: khi khong dong nao khop khuon log."""
+    return NapNhatKyLog(CauHinhDuAn.tai_cau_hinh(), duong_dan).nap()
