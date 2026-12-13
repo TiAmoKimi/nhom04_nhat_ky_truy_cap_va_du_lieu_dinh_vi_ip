@@ -91,6 +91,15 @@ class BoLamSachDuLieu:
         dien = self.cau_hinh.lay("lam_sach", "dien_thieu")
         return giu.fillna({c: v for c, v in dien.items() if c in giu.columns})
 
+    def loai_ban_ghi_trung(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Bo cac dong trung, giu dong dau tien.
+        Tham so: df: bang nhat ky.
+        Tra ve: Bang moi; trung xets theo cot_xac_dinh_trung (rong la moi cot)."""
+        cot = self.cau_hinh.lay("lam_sach", "cot_bat_buoc")
+        giu = df.drop_duplicates(subset=cot, keep="first")
+        _ghi_log("loai_ban_ghi_trung", len(df), len(giu), "dong trung nhau")
+        return giu
+
     def chuan_hoa_danh_muc(self, df: pd.DataFrame) -> pd.DataFrame:
         """Chuan hoa phuong_thuc (hoa, ngoai danh sach thanh KHAC) va them cot loa_thiet_bi.
         Tham so:
