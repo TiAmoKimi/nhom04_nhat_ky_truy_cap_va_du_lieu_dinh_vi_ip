@@ -84,6 +84,8 @@ phan_tich:
   ma_loi_5xx: [500, 501, 502, 503, 504]   # theo cau hoi: loi 5xx
   nguong_toi_thieu_request: 100           # TAM THOI - nhom chot lai: bo qua nhom co < N request
   top_n: 10
+  cot: {ma_trang_thai: ma_trang_thai, thoi_gian: thoi_gian, url: nhom_url,
+        quoc_gia: quoc_gia, thanh_pho: thanh_pho}
 
 bieu_do:
   dpi: 150
