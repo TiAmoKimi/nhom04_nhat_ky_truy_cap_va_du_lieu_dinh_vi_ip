@@ -153,14 +153,14 @@ class BoPhanTichNhatKy:
                 f"{ten}_nhieu_loi_nhat_gia_tri": None,
             }
 
-        dong_ty_le = bang.sort_values(["ty_le_loi", "so_loi"], ascending=False).iloc[0]
-        dong_so_loi = bang.sort_values(["so_loi", "ty_le_loi"], ascending=False).iloc[0]
+        dong_ty_le = bang.sort_values(["ty_le_loi", "so_loi"], ascending=False)
+        dong_so_loi = bang.sort_values(["so_loi", "ty_le_loi"], ascending=False)
 
         return {
-            f"{ten}_ty_le_cao_nhat": ", ".join(str(dong_ty_le[c]) for c in cot_nhan),
-            f"{ten}_ty_le_cao_nhat_gia_tri": round(float(dong_ty_le["ty_le_loi"]), 4),
-            f"{ten}_nhieu_loi_nhat": ", ".join(str(dong_so_loi[c]) for c in cot_nhan),
-            f"{ten}_nhieu_loi_nhat_gia_tri": int(dong_so_loi["so_loi"]),
+            f"{ten}_ty_le_cao_nhat": ", ".join(str(dong_ty_le[c].iloc[0]) for c in cot_nhan),
+            f"{ten}_ty_le_cao_nhat_gia_tri": round(float(dong_ty_le["ty_le_loi"].iloc[0]), 4),
+            f"{ten}_nhieu_loi_nhat": ", ".join(str(dong_so_loi[c].iloc[0]) for c in cot_nhan),
+            f"{ten}_nhieu_loi_nhat_gia_tri": int(dong_so_loi["so_loi"].iloc[0]),
         }
 
     def tra_loi(self, df: pd.DataFrame) -> dict[str, object]:
