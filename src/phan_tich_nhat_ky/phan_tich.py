@@ -94,7 +94,7 @@ class BoPhanTichNhatKy:
         return giu.sort_values(thu_tu, ascending=chieu).reset_index(drop=True)
 
     def top_url_loi(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Tang 1: Top_n nhom URL co ty le loi 5xx cao nhat."""
+        """Top_n nhom URL co ty le loi 5xx cao nhat."""
         return self.tinh_ty_le_loi(df, [self._cot_url]).head(self._top_n)
 
     def loi_theo_gio(
@@ -102,7 +102,7 @@ class BoPhanTichNhatKy:
         df: pd.DataFrame,
         theo_them: list[str] | None = None,
     ) -> pd.DataFrame:
-        """Tang 2: Ty le loi 5xx theo gio trong ngay (0-23), co the chia them cot khac."""
+        """Ty le loi 5xx theo gio trong ngay (0-23), co the chia them cot khac."""
         theo_them = [] if theo_them is None else list(theo_them)
         self._kiem_tra_dau_vao(df, [self._cot_ma, self._cot_thoi_gian, *theo_them])
 
@@ -116,7 +116,7 @@ class BoPhanTichNhatKy:
         return ket_qua.sort_values(["gio", *theo_them]).reset_index(drop=True)
 
     def loi_theo_dia_ly(self, df: pd.DataFrame, muc: str = "quoc_gia") -> pd.DataFrame:
-        """Tang 3: Ty le loi 5xx theo quoc gia hoac theo (quoc gia, thanh pho)."""
+        """Ty le loi 5xx theo quoc gia hoac theo (quoc gia, thanh pho)."""
         if muc == "quoc_gia":
             theo = [self._cot_quoc_gia]
         elif muc == "thanh_pho":
@@ -134,7 +134,13 @@ class BoPhanTichNhatKy:
         if not hop_le.any():
             raise DinhDangDuLieuError(0, "khong dong nao co vi tri dia ly")
 
-        return self.tinh_ty_le_loi(df[hop_le], theo)
+        # Tinh ty_le_trong_loi tren TOAN BO bang (ke ca nhom khong ro), roi moi bo nhan_khong_ro
+        bang = self.tinh_ty_le_loi(df, theo)
+        giu = pd.Series(True, index=bang.index)
+        for cot in theo:
+            giu = giu & bang[cot].notna() & (bang[cot] != self._nhan_khong_ro)
+
+        return bang[giu].reset_index(drop=True)
 
     @staticmethod
     def _tom_tat_muc(ten: str, bang: pd.DataFrame, cot_nhan: list[str]) -> dict[str, object]:
