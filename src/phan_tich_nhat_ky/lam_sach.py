@@ -299,3 +299,109 @@ class BoDanhGiaChatLuong:
             "kieu_sai": max(0, self.kiem_tra_kieu(truoc, cot_chung) - self.kiem_tra_kieu(sau, cot_chung)),
             "danh_muc_chuan_hoa": self.dem_danh_muc(truoc, sau),
         }
+
+class BoGhepGeoIp:
+    """Ghep thong tin dia ly (quoc gia, thanh pho...) vao bang nhat ky theo khoang IP GeoIP.
+
+    Tra cuu tren IP duy nhat roi ghep lai, vi bang nhat ky co hang trieu dong nhung 
+    chi vai tram nghin IP khac nhau. Khoa ghep la cot 'ip'; moi IP chi nam trong mot
+    khoang nen phep ghep la nhieu-mot, khong lam doi so dong."""
+
+    def __init__(self, cau_hinh: CauHinhDuAn) -> None:
+        """Nhan cau hinh de doc ten cot GeoIP va cot dia ly can lay.
+        Tham so:
+            cau_hinh: doi tuong CauHinhDuAn, doc cot.geolite_ip, lam_sach.geo.cot_giu va lam_sach.geo.nhan_khong_ro.
+        """
+        self.cau_hinh = cau_hinh
+
+    def _ten_cot_so(self) -> tuple[str, str]:
+        """Ten hai cot so nguyen (dau, cuoi khoang) do NapGeoIpCsv them vao."""
+        cot_ip = self.cau_hinh.lay("cot", "geolite_ip")
+        if len(cot_ip) < 2:
+            raise LoiDuAnNhatKy("cot.geolite_ip phai co hai cot: dau va cuoi khoang IP")
+        return f"{cot_ip[0]}_so", f"{cot_ip[1]}_so"
+
+    def chuan_bi_bang_khoang(self, geo: pd.DataFrame) -> pd.DataFrame:
+        """Loc khoang hop le, sap theo dau khoang va kiem tra cac khoang khong chong len nhau.
+
+        Tham so:
+            geo: bang do NapGeoIpCsv.nap() tra ve (co cot '<ten>_so').
+
+        Tra ve:
+            Bang moi gom cot dau/cuoi khoang (Int64) va cac cot dia ly, sap tang theo dau khoang.
+
+        Ngoai le:
+            ThieuCotError: khi geo thieu cot khoang hoac cot dia ly.
+            DinhDangDuLieuError: khi khong con khoang hop le, hoac cac khoang chong len nhau.
+        """
+        dau, cuoi = self._ten_cot_so()
+        cot_giu = self.cau_hinh.lay("lam_sach", "geo", "cot_giu")
+        _can_cot(geo, [dau, cuoi, *cot_giu])
+        khoang = geo[[dau, cuoi, *cot_giu]].dropna(subset=[dau, cuoi])
+        khoang = khoang[khoang[dau] <= khoang[cuoi]].sort_values(dau, ignore_index=True)
+        _ghi_log("chuan_bi_bang_khoang", len(geo), len(khoang), "khoang IP sai hoac thieu")
+        if khoang.empty:
+            raise DinhDangDuLieuError(0, "bang GeoIP khong co khoang IP hop le")
+        if (khoang[dau].to_numpy("int64")[1:] <= khoang[cuoi].to_numpy("int64")[:-1]).any():
+            raise DinhDangDuLieuError(0, "cac khoang IP trong GeoIP chong len nhau")
+        return khoang
+
+    def tra_cuu_ip(self, ip: pd.Series, khoang: pd.DataFrame) -> pd.DataFrame:
+        """Tim khoang chua tung IP bang tim kiem nhi phan tren dau khoang.
+
+        Tham so:
+            ip: cot IP dang chuoi (nen la IP duy nhat).
+            khoang: bang do chuan_bi_bang_khoang tra ve.
+
+        Tra ve:
+            Bang cung so dong voi ip, gom cot 'ip', cot khop_khoang (bool) va cac cot dia ly;
+            IP sai dinh dang, IPv6 hoac nam ngoai moi khoang co khop_khoang False, cot dia ly thieu.
+        """
+        dau, cuoi = self._ten_cot_so()
+        cot_giu = self.cau_hinh.lay("lam_sach", "geo", "cot_giu")
+        if ip.empty:
+            return pd.DataFrame(columns=["ip", _COT_KHOP, *cot_giu])
+        so = NapGeoIpCsv.doi_ip_sang_so(ip)
+        co_so = so.notna().to_numpy()
+        gia_tri = so.fillna(-1).to_numpy("int64")
+        vi_tri = np.searchsorted(khoang[dau].to_numpy("int64"), gia_tri, side="right") - 1
+        khop = co_so & (vi_tri >= 0)
+        khop[khop] = gia_tri[khop] <= khoang[cuoi].to_numpy("int64")[vi_tri[khop]]
+        dia_ly = khoang[cot_giu].iloc[np.clip(vi_tri, 0, None)].reset_index(drop=True)
+        dia_ly = dia_ly.where(pd.Series(khop, index=dia_ly.index), axis=0)
+        return pd.concat([pd.DataFrame({"ip": ip.to_numpy(), _COT_KHOP: khop}), dia_ly], axis=1)
+
+    def ghep(self, df: pd.DataFrame, geo: pd.DataFrame) -> pd.DataFrame:
+        """Ghep cot dia ly vao bang nhat ky; giu nguyen so dong, thu tu va chi so.
+
+        Tham so:
+            df: bang nhat ky co cot 'ip'.
+            geo: bang GeoIP do NapGeoIpCsv.nap() tra ve.
+
+        Tra ve:
+            Bang moi them cot khop_khoang va cac cot trong lam_sach.geo.cot_giu.
+            Dong co IP khong tim thay khoang van duoc giu (khop_khoang False); moi o dia ly
+            thieu duoc dien lam_sach.geo.nhan_khong_ro.
+
+        Ngoai le:
+            ThieuCotError: khi thieu cot 'ip' (hoac cot cua geo).
+            LoiDuAnNhatKy: khi df da co san cot trung ten cot se them.
+            DinhDangDuLieuError: khi bang GeoIP khong dung (xem chuan_bi_bang_khoang).
+        """
+        _can_cot(df, ["ip"])
+        cot_giu = self.cau_hinh.lay("lam_sach", "geo", "cot_giu")
+        trung = [c for c in [_COT_KHOP, *cot_giu] if c in df.columns]
+        if trung:
+            raise LoiDuAnNhatKy(f"bang nhat ky da co cot: {', '.join(trung)}")
+        khoang = self.chuan_bi_bang_khoang(geo)
+        duy_nhat = df["ip"].drop_duplicates().dropna()
+        tra = self.tra_cuu_ip(duy_nhat, khoang)
+        ket_qua = df.merge(tra, on="ip", how="left", validate="many_to_one")
+        ket_qua.index = df.index
+        ket_qua[_COT_KHOP] = ket_qua[_COT_KHOP].fillna(False).astype(bool)
+        nhan = self.cau_hinh.lay("lam_sach", "geo", "nhan_khong_ro")
+        ket_qua = ket_qua.fillna({c: nhan for c in cot_giu})
+        _ghi_log("ghep_geoip", len(df), len(ket_qua),
+                 f"{int((~tra[_COT_KHOP]).sum())}/{len(tra)} IP duy nhat khong co trong GeoIP, "
+                 "van giu dong")
+        return ket_qua
