@@ -50,3 +50,29 @@ def test_lam_sach_log_mau(df_log_mau: pd.DataFrame) -> None:
     assert sau["la_bot"].any() and not sau["la_bot"].all()
     assert (sau["nhom_url"] == "/image/{id}/productModel/{size}").any()
 
+
+@pytest.mark.parametrize("sua, loi, thong_diep", [
+    (lambda df: df.iloc[0:0], DinhDangDuLieuError, "bang rong"),
+    (lambda df: df.drop(columns="ma_trang_thai"), ThieuCotError, "ma_trang_thai"),
+    (lambda df: df.assign(ip="-"), DinhDangDuLieuError, "toan gia tri thieu"),
+], ids=["bang_rong", "thieu_cot_bat_buoc", "cot_toan_gia_tri_thieu"])
+def test_lam_sach_ca_bien(df_log_mau: pd.DataFrame, sua, loi: type[Exception],
+                          thong_diep: str) -> None:
+    """Ca bien: bang rong, thieu cot bat buoc, cot bat buoc toan gia tri thieu."""
+    with pytest.raises(loi, match=thong_diep):
+        lam_sach(sua(df_log_mau))
+
+def test_thong_ke_lam_sach_so_tay(bang_tho: pd.DataFrame) -> None:
+    """Bat bien: bon so lieu khop dap ans tinh tay (13 o thieu, 11 o sai kieu, 5 nhan gop)."""
+    ket = thong_ke_lam_sach(bang_tho, lam_sach(bang_tho))
+    assert ket == {"gia_tri_thieu": 13, "ban_ghi_trung": 0, "kieu_sai": 11,
+                   "danh_muc_chuan_hoa": 5}
+    assert all(type(v) is int for v in ket.values())
+
+def test_thong_ke_lam_sach_bang_giong_nhau(df_log_mau: pd.DataFrame) -> None:
+    """Ca bien: truoc va sau giong het thi khong co o nao duoc xu ly, van du bon khoa"""
+    ket = thong_ke_lam_sach(bang_tho, lam_sach(bang_tho))
+    assert set(ket) == {"gia_tri_thieu", "ban_ghi_trung", "kieu_sai", "danh_muc_chuan_hoa"}
+    assert ket["ban_ghi_trung"] == ket["kieu_sai"] == ket["danh_muc_chuan_hoa"] == 0
+
+
