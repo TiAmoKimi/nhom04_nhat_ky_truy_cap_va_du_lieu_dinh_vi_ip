@@ -1,6 +1,11 @@
 # Moi duong dan, nguong, danh sach cot, quy tac chuan hoa va seed nam o day.
 seed: 20262
 
+du_an:
+  nhom: "04"
+  thanh_vien: ["25280013", "25280015", "25280116"]
+  cau_hoi: "10 duong dan URL phat sinh ty le yeu cau gay loi he thong cao nhat, loi tap trung vao khung gio nao trong ngay, va luu luong truy cap loi do den tu nhung quoc gia, thanh pho nao?"
+
 duong_dan:            # tuong doi tu thu muc goc kho ma
   raw: data/raw
   external: data/external
