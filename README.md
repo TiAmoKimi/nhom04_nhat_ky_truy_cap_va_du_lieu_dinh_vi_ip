@@ -1,6 +1,8 @@
 # Phan tich khong gian va hanh vi truy cap may chu: ket hop nhat ky truy cap (Access Log) va du lieu dinh vi IP (GeoIP)
 
-Do an cuoi ky MTH10605 (lop MTH10605_25KDL), Nhom 04, huong de tai 3.4. Thanh vien: Ruong Thi (25280116, nhom truong), Ly Tu Dung (25280013), Nguyen Thuy Duyen (25280015).
+Do an cuoi ky MTH10605 (lop MTH10605_25KDL)
+Nhom 04, huong de tai 3.4: Nhat ky he thong va dang van ban co cau truc
+Thanh vien: Ruong Thi (25280116, nhom truong), Ly Tu Dung (25280013), Nguyen Thuy Duyen (25280015).
 
 ## Cau hoi phan tich
 
@@ -26,9 +28,9 @@ Cac lenh duoi day dung cho PowerShell tren Windows.
 ```powershell
 git clone https://github.com/TiAmoKimi/nhom04_nhat_ky_truy_cap_va_du_lieu_dinh_vi_ip
 cd nhom04_nhat_ky_truy_cap_va_du_lieu_dinh_vi
-python -m venv .venv
+py -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
 Tai du lieu tho tu 2 duong dan Kaggle o muc tren, roi dat tep dung cho (khong sua tep trong `data/raw/`): `access.log` vao `data/raw/`; `geolite2-city-ipv4.csv` va `client_hostname.csv` vao `data/external/`.
