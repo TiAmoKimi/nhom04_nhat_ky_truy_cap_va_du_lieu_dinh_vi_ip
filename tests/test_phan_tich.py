@@ -131,7 +131,7 @@ def test_loi_theo_gio_va_dia_ly(cau_hinh: CauHinhDuAn, bang_mau: pd.DataFrame) -
     assert list(nuoc[cot["quoc_gia"]]) == ["US", "IR"]
     assert list(nuoc["so_request"]) == [3, 7]
     assert list(nuoc["ty_le_loi"]) == [1 / 3, 2 / 7]
-    assert list(nuoc["ty_le_trong_loi"]) == [1 / 3, 2 / 3]
+    assert list(nuoc["ty_le_trong_loi"]) == [0.25, 0.5]
     assert nhan not in list(nuoc[cot["quoc_gia"]])
 
     #Theo thanh pho

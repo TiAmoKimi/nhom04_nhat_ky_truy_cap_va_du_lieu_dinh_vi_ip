@@ -95,7 +95,7 @@ class BoLamSachDuLieu:
         """Bo cac dong trung, giu dong dau tien.
         Tham so: df: bang nhat ky.
         Tra ve: Bang moi; trung xets theo cot_xac_dinh_trung (rong la moi cot)."""
-        cot = self.cau_hinh.lay("lam_sach", "cot_bat_buoc")
+        cot = self.cau_hinh.lay("lam_sach", "cot_xac_dinh_trung") or None
         giu = df.drop_duplicates(subset=cot, keep="first")
         _ghi_log("loai_ban_ghi_trung", len(df), len(giu), "dong trung nhau")
         return giu
@@ -188,7 +188,7 @@ class BoChuanHoaUrl:
 class BoLocBot:
     """Nhan dien bot tu hostname (googlebot.com, search.msn.com) va user-agent."""
 
-    def __init__(self, cau_hinh: CauHinhDuAn):
+    def __init__(self, cau_hinh: CauHinhDuAn) -> None:
         """Nhan cua hinh de doc tu khoa bo va che do dah dau/ loai.
         Tham so: cau_hinh: doi tuong CauHinhDuAn, doc lam_sach.bot"""
         self.cau_hinh = cau_hinh
@@ -208,7 +208,7 @@ class BoLocBot:
         la_bot = _chua_tu_khoa(duy_nhat, tu_khoa)
         return user_agent.map(dict(zip(duy_nhat, la_bot))).fillna(False).astype(bool)
 
-    def loc_bot(self, df: pd.Series, hostname: pd.DataFrame | None = None) -> pd.DataFrame:
+    def loc_bot(self, df: pd.DataFrame, hostname: pd.DataFrame | None = None) -> pd.DataFrame:
         """Them cot la_bot (hoac loai dong bot) theo user-agent va bang hostname cua IP
         Tham so: df: bang nhat ky cot ip va user_agent
         Tra ve: Bnag moi co cot la_bot; che do 'loai' thi bo luong cac dong la bot
@@ -268,7 +268,7 @@ class BoDanhGiaChatLuong:
                 so = pd.to_numeric(gia_tri, errors="coerce")
                 sai = so.isna() | (so % 1 != 0)
             else:
-                sai = pd.to_numeric(gia_tri, format=dinh_dang, errors="coerce", utc=True).isna()
+                sai = pd.to_datetime(gia_tri, format=dinh_dang, errors="coerce", utc=True).isna()
             tong += int(sai.sum())
         return tong
 
