@@ -27,11 +27,7 @@ class BoPhanTichNhatKy:
     def __init__(self, cau_hinh: CauHinhDuAn) -> None:
         """Nhan cau hinh (quan he chua) va doc cac nguong phan tich."""
         self.cau_hinh = cau_hinh
-        try:
-            self._ma_loi: list[int] = cau_hinh.lay("phan_tich", "ma_loi_5xx")
-        except LoiDuAnNhatKy:
-            nguong_ma = cau_hinh.lay("phan_tich", "nguong_ma_loi")
-            self._ma_loi = list(range(nguong_ma, 600))
+        self._ma_loi: list[int] = cau_hinh.lay("phan_tich", "ma_loi_5xx")
 
         self._nguong: int = cau_hinh.lay("phan_tich", "nguong_toi_thieu_request")
         self._top_n: int = cau_hinh.lay("phan_tich", "top_n")
@@ -209,10 +205,29 @@ class BoPhanTichNhatKy:
 
 
 def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
-    """Tong hop so lieu theo cac cot duoc chi dinh."""
+    """Tong hop so lieu theo cac cot duoc chi dinh.
+    Tham so:
+        df: bang nhat ky da lam sach.
+        theo: danh sach ten cot dung de nhom.
+
+    Tra ve:
+        Bang moi, moi dong la mot nhom, kem so_request, so_loi, ty_le_loi, ty_le_trong_loi.
+
+    Ngoai le:
+        ThieuCotError: khi mot ten cot trong `theo` khong co trong df.
+        DinhDangDuLieuError: khi df rong hoac mot cot toan gia tri thieu."""
     return BoPhanTichNhatKy(CauHinhDuAn.tai_cau_hinh()).tinh_ty_le_loi(df, theo)
 
 
 def tra_loi_cau_hoi(df: pd.DataFrame) -> dict[str, object]:
-    """Tra loi cau hoi phan tich: URL, khung gio va quoc gia/thanh pho gay loi 5xx."""
+    """Tra loi cau hoi phan tich: URL, khung gio va quoc gia/thanh pho gay loi 5xx.
+    Tham so:
+        df: bang nhat ky da lam sach va da ghep GeoIP.
+
+    Tra ve:
+        Tu dien phang cac so lieu tra loi cau hoi.
+
+    Ngoai le:
+        ThieuCotError: khi df thieu cot can thiet.
+        DinhDangDuLieuError: khi df rong hoac mot cot toan gia tri thieu."""
     return BoPhanTichNhatKy(CauHinhDuAn.tai_cau_hinh()).tra_loi(df)
