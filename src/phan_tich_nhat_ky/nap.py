@@ -119,7 +119,14 @@ class NapNhatKyLog(BoNapDuLieu):
         duong_dan: str | Path,
         bo_phan_giai: BoPhanGiaiLog | None = None
     ) -> None:
-        
+        """Nhan cau hinh, duong dan tep log va (tuy chon) bo phan giai. 
+
+        Tham so:
+            cau_hinh: doi tuong CauHinhDuAn.
+            duong_dan: duong dan toi tep nhat ky truy cap.
+            bo_phan_giai: BoPhanGiaiLog dung de tach dong; None thi tu tao tu cau hinh.
+        """
+
         super().__init__(cau_hinh, duong_dan) #lop cha BoNapDuLieu thuc hien cac thuoc tinh chung
         self.bo_phan_giai = bo_phan_giai if bo_phan_giai is not None else BoPhanGiaiLog(cau_hinh)
         self._so_dong_khong_khop = 0
@@ -155,7 +162,7 @@ class NapNhatKyLog(BoNapDuLieu):
         bang = pd.concat(cac_bang, ignore_index=True)
         self.kiem_tra_cot(bang, ten_cot)
         if self._so_dong_khong_khop:
-            logging.getLogger(__name__).warning("%s: bo %d/%d dong khong khop khuon", tep.name, self._so_dong_khong_khop, so_dong_doc)
+            _LOG.warning("%s: bo %d/%d dong khong khop khuon", tep.name, self._so_dong_khong_khop, so_dong_doc)
         
         self.ghi_log_tien_do(len(bang), tep.name)
         return bang
@@ -167,7 +174,7 @@ class NapNhatKyLog(BoNapDuLieu):
         ma_hoa = self.cau_hinh.lay("nap", "ma_hoa")
         kich_thuoc = int(self.cau_hinh.lay("nap", "kich_thuoc_khoi"))
         if kich_thuoc < 1:
-            raise LoiDuAnNhatKy(f"nap.kich_thuoc_khoi phai >= 1")
+            raise LoiDuAnNhatKy("nap.kich_thuoc_khoi phai >= 1")
 
         try:
             with tep.open("r", encoding=ma_hoa, errors="replace") as luong:
@@ -212,7 +219,7 @@ class NapHostnameCsv(BoNapDuLieu):
     @staticmethod
     def parse_danh_sach(gia_tri: Any) -> list[str]:
         """Doi chuoi dang \"['a']\" thanh ['a']; o thieu hoac loi tra ve []."""
-        if not isinstance(gia_tri, str) or not gia_tri.startswith(("['", "[]")):
+        if not isinstance(gia_tri, str) or not gia_tri.startswith(("['", "[]", '["')):
             return []
         try:
             ket_qua = ast.literal_eval(gia_tri)
