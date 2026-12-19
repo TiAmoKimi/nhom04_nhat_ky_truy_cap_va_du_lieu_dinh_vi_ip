@@ -2,7 +2,7 @@
 
 Do an cuoi ky MTH10605 (lop MTH10605_25KDL)
 Nhom 04, huong de tai 3.4: Nhat ky he thong va dang van ban co cau truc
-Thanh vien: Ruong Thi (25280116, nhom truong), Ly Tu Dung (25280013), Nguyen Thuy Duyen (25280015).
+Thanh vien: Ruong Thi Yen Nhi (25280116, nhom truong), Ly Tu Dung (25280013), Nguyen Thuy Duyen (25280015).
 
 ## Cau hoi phan tich
 
@@ -118,5 +118,4 @@ Trich tu `ket_qua/tom_tat.json` (chay ngay 17/12/2026, 294,9 giây):
 ## Moi truong
 
 - He dieu hanh da kiem thu: Windows 11.
-- He dieu hanh ho tro du kien: Windows 10
 - Python 3.14.7, moi truong ao `.venv`; thu vien ghim phien ban chinh xac trong `requirements.txt`; `seed: 20262` trong `cau_hinh.yaml`.

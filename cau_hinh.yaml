@@ -56,7 +56,7 @@ lam_sach:
     x_forwarded: "(khong co)"
     user_agent: "(khong ro)"
     so_byte: 0
-  cot_xac_dinh_trung: []  # rong = so khop tren moi cot
+  cot_xac_dinh_trung: []  # rong: loai_ban_ghi_trung so moi cot, dem_ban_ghi_trung tra 0
   phuong_thuc_hop_le: [GET, POST, HEAD, PUT, DELETE, OPTIONS, PATCH]
   cot_danh_muc:
     phuong_thuc: phuong_thuc
@@ -86,8 +86,8 @@ lam_sach:
     nhan_khong_ro: "(khong ro)"
 
 phan_tich:
-  ma_loi_5xx: [500, 501, 502, 503, 504]   # theo cau hoi: loi 5xx
-  nguong_toi_thieu_request: 100           # TAM THOI - nhom chot lai: bo qua nhom co < N request
+  ma_loi_5xx: [500, 501, 502, 503, 504]   
+  nguong_toi_thieu_request: 1000           # Bo qua nhom co it request de du lieu khong bi 'ao'
   top_n: 10
   cot: {ma_trang_thai: ma_trang_thai, thoi_gian: thoi_gian, url: nhom_url,
         quoc_gia: quoc_gia, thanh_pho: thanh_pho}
