@@ -6,7 +6,7 @@ import ast
 import re
 import logging
 
-from typing import Any, TYPE_CHECKING
+from typing import Any
 from pathlib import Path
 from itertools import islice
 from collections.abc import Iterator
@@ -225,7 +225,7 @@ class NapHostnameCsv(BoNapDuLieu):
             ket_qua = ast.literal_eval(gia_tri)
             return [str(x).strip() for x in ket_qua] if isinstance(ket_qua, list) else []
         except (ValueError, SyntaxError) as loi:
-            raise DinhDangDuLieuError(0, f"Danh sach sai dinh dang: {gia_tri}") from loi
+            return []
 
 class BoPhanGiaiLog:
     """Tach dong log thanh cac truong theo mau cau hinh va chuan hoa thoi gian."""
@@ -250,6 +250,17 @@ class BoPhanGiaiLog:
         dinh_dang_thoi_gian: str = "%d/%b/%Y:%H:%M:%S %z",
         mui_gio_server: str = "Asia/Tehran",
     ) -> None:
+        """Nhan cau hinh (tuy chon) va cac tham so tach dong log.
+
+     Tham so:
+         cau_hinh: doi tuong CauHinhDuAn; None thi dung gia tri mac dinh.
+         mau_dong_log: regex tach dong log; None thi lay tu cau hinh.
+         dinh_dang_thoi_gian: dinh dang thoi gian khi khong co cau hinh.
+         mui_gio_server: mui gio khi khong co cau hinh.
+
+     Ngoai le:
+         LoiDuAnNhatKy: khi mau_dong_log khong phai regex hop le.
+     """
         self.cau_hinh = cau_hinh
 
         mau = mau_dong_log
