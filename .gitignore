@@ -13,12 +13,15 @@ __pycache__/
 .ipynb_checkpoints/
 
 # Du lieu va ket qua sinh ra tu ma
-data/
-data/**
-data/**/*.cvs
+/data/*
+!/data/raw/
+/data/raw/*
+!/data/raw/CACH_LAY_DU_LIEU.md
+
 ket_qua/
 ket_qua/**
 *.log
+
 # Cho phép commit log mẫu phục vụ kiểm thử
 !tests/du_lieu_mau/*.log
 
