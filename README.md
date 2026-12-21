@@ -16,7 +16,7 @@ Cau hoi  duoc tra loi theo ba tang: URL (`nhom_url`), gio nao trong ngay (0-23, 
 |---|---|---|---|
 | Nhat ky truy cap web | `data/raw/access.log` | khoang 3,34 GB, 10.365.152 dong | CC0 - Public Domain |
 | GeoLite2 City IPv4 | `data/external/geolite2-city-ipv4.csv` | 2.823.586 dong | CC BY 4.0 |
-| Hostname cua IP khach | `data/external/client_hostname.csv` | 258.445 dong | CC0 (cung bo voi access log) |
+| Hostname cua IP khach | `data/external/client_hostname.csv` | 258.445 dong | CC0 - Public Domain (cung bo voi access log) |
 
 - `access.log` va `client_hostname.csv`: https://www.kaggle.com/datasets/eliasdabbas/web-server-access-logs
 - `geolite2-city-ipv4.csv`: https://www.kaggle.com/code/joebeachcapital/global-ips-by-location-data-import
@@ -52,6 +52,7 @@ nhom04_nhat_ky_truy_cap_va_du_lieu_dinh_vi/
 |-- chay.py                  # diem vao duy nhat (argparse, LuongXuLy)
 |-- data/
 |   |-- raw/                 # access.log (chi doc)
+|   |   `-- CACH_LAY_DU_LIEU.md
 |   |-- external/            # geolite2-city-ipv4.csv, client_hostname.csv
 |   |-- interim/             # *_tho.pkl (sau buoc nap)
 |   `-- processed/           # nhat_ky_sach.pkl (sau lam sach)
@@ -64,9 +65,22 @@ nhom04_nhat_ky_truy_cap_va_du_lieu_dinh_vi/
 |   |-- phan_tich.py         # ty le loi 5xx theo URL, gio, dia ly
 |   `-- bieu_do.py           # ve bieu do
 |-- tests/                   # conftest.py, test_*.py, tao_du_lieu_mau.py, du_lieu_mau/ (tep mau nho)
+|   |-- du_lieu_mau
+|   |-- conftest.py          
+|   |-- test_nap.py          
+|   |-- test_lam_sach.py         
+|   |-- test_phan_tich.py
+|   `-- test_bieu_do.py               
 |-- notebooks/1.0-khao-sat-ban-dau.ipynb
-|-- ket_qua/                 # hinh/, bang/, tom_tat.json, nhat_ky.log
-`-- tai_lieu/                # BAO_CAO.pdf, SLIDE.pdf, tu_dien_du_lieu.md
+|-- ket_qua/                 # thu muc ket_qua da bi gitignore loai nen khong co tren git
+|   |-- hinh                 
+|   |-- bang
+|   |-- tom_tat.json
+|   `-- nhat_ky.log
+`-- tai_lieu/                
+    |-- BAO_CAO.pdf
+    |-- SLIDE.pdf
+    `-- tu_dien_du_lieu.md
 ```
 
 ## Danh sach lop
@@ -105,15 +119,27 @@ nhom04_nhat_ky_truy_cap_va_du_lieu_dinh_vi/
 
 ## Ket qua chinh
 
-Trich tu `ket_qua/tom_tat.json` (chay ngay 17/12/2026, 294,9 giây):
+Trich tu `ket_qua/tom_tat.json` (chay ngay 19/12/2026, 391,6 giay):
 
 - Dong sau khi nap vao va sau khi lam sach: 10.365.077 (bo 75 dong sai khuon). Tong loi 5xx: 15.167, ty le chung 0,15%. Bieu do o `ket_qua/hinh/` (h1-h3), bang o `ket_qua/bang/` (b1-b4).
 - Thong ke lam sach: gia tri thieu 12.001.724; ban ghi trung 0; kieu sai 0; danh muc chuan hoa 901.205.
 - **URL:** ty le cao nhat la `/basket/changeCount/{id}` (14,2%, n=1.021); nhieu loi nhat la `/rapidGrails/jsonList` (13.157 loi, 6,7% tren n=196.912).
+- **10 nhom URL co ty le loi cao nhat** (thu tu giam dan):
+  1. `/basket/changeCount/{id}`
+  2. `/rapidGrails/jsonList`
+  3. `/orderAdministration/producerList`
+  4. `/orderAdministration/act/{id}`
+  5. `/orderAdministration/saveActionDescription`
+  6. `/product/{id}`
+  7. `/product/uploadImage`
+  8. `/m/track`
+  9. `/order/track`
+  10. `/orderAdministration/list/Search`
 - **Gio:** loi tap trung luc **19 gio** (gio may chu): 6.550 loi, ty le 1,16%.
 - **Quoc gia:** US dan dau ca ve so loi (12.318) lan ty le (0,77%) trong nhom du nguong.
 - **Thanh pho:** Buffalo, US: 11.505 loi, ty le 15,0% (n=76.830), gan nhu toan bo loi cua US.
-- Gioi han: nguong 100 request loai phan lon nhom hiem; 5.955.105 dong khong dinh vi duoc thanh pho nen bi bo khoi xeo hang thanh pho.
+- Gioi han: nguong 1.000 request loai phan lon nhom hiem (URL: 20.026/20.183; quoc gia: 77/121; thanh pho: 1.284/1.461; gio: 0/24).
+- Gioi han: 45.880 dong khong ro quoc gia bi bo khoi xep hang quoc gia; 5.955.105 dong (khoang 57,5%) khong dinh vi duoc thanh pho nen bi bo khoi xep hang thanh pho.
 
 ## Moi truong
 
