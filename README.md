@@ -1,7 +1,7 @@
 # Phan tich khong gian va hanh vi truy cap may chu: ket hop nhat ky truy cap (Access Log) va du lieu dinh vi IP (GeoIP)
 
-Do an cuoi ky MTH10605 (lop MTH10605_25KDL)
-Nhom 04, huong de tai 3.4: Nhat ky he thong va dang van ban co cau truc
+Do an cuoi ky MTH10605 (lop MTH10605_25KDL)\
+Nhom 04, huong de tai 3.4: Nhat ky he thong va dang van ban co cau truc\
 Thanh vien: Ruong Thi Yen Nhi (25280116, nhom truong), Ly Tu Dung (25280013), Nguyen Thuy Duyen (25280015).
 
 ## Cau hoi phan tich
