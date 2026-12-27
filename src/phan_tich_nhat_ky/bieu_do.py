@@ -72,9 +72,9 @@ class BoVeBieuDo:
         ax.barh(vi_tri, gia_tri, color=_MAU_COT, label="Tỷ lệ lỗi 5xx (%)")
         ax.set_yticks(vi_tri, labels=nhan)
         ax.invert_yaxis()
-        ax.set_xlim(0, max(float(gia_tri.max()) * 1.4, 1.0))   # truc bat dau tu 0
-        for y, (v, n) in enumerate(zip(gia_tri, bang["so_request"])):
-            ax.text(v, y, f" {v:.1f}% (n={int(n):,})", va="center", fontsize=8)
+        ax.set_xlim(0, max(float(gia_tri.max()) * 1.7, 1.0))   # truc bat dau tu 0
+        for y, (v, loi, n) in enumerate(zip(gia_tri, bang["so_loi"], bang["so_request"])):
+            ax.text(v, y, f" {v:.1f}% ({int(loi):,} / {int(n):,})", va="center", fontsize=8)
         ax.set(xlabel="Tỷ lệ lỗi 5xx (% số request của nhóm)", ylabel=ten_truc_y, title=tieu_de)
         ax.legend(loc="lower right")
 
@@ -95,7 +95,9 @@ class BoVeBieuDo:
         hinh, (ax,) = self._tao_hinh(1)
         nhan = [self._rut_gon(str(u)) for u in bang[self._cot_url]]
         self._ve_cot_ngang(ax, bang, nhan, "Nhóm URL", f"Top {len(bang)} nhóm URL lỗi 5xx cao nhất")
-        hinh.supxlabel(f"Chỉ tính nhóm từ {self._nguong} request; n = số request.", fontsize=8)
+        tong = int(df["ma_trang_thai"].isin(self.cau_hinh.lay("phan_tich", "ma_loi_5xx")).sum())
+        hinh.supxlabel(f"Tổng lỗi 5xx toàn log: {tong:,}. Chỉ tính nhóm từ {self._nguong} "
+                       "request; (số lỗi / số request).", fontsize=8)
         return hinh
 
     def ve_heatmap_gio(self, df: pd.DataFrame) -> Figure:
@@ -149,7 +151,7 @@ class BoVeBieuDo:
         nhan_tp = [f"{t}, {q}" for q, t in zip(tp[self._cot_nuoc], tp[self._cot_tp])]
         self._ve_cot_ngang(ax_tp, tp, [self._rut_gon(n, 32) for n in nhan_tp],
                            "Thành phố, quốc gia", f"Top {len(tp)} thành phố")
-        hinh.supxlabel(f"Chỉ tính nhóm từ {self._nguong} request và định vị được IP.", fontsize=8)
+        hinh.supxlabel(f"Nhóm từ {self._nguong} request, định vị được IP; (số lỗi / số request).",fontsize=8)
         return hinh
 
     def luu_hinh(self, hinh: Figure, thu_muc_ra: str | Path, ten_tep: str) -> Path:
